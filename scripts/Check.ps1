@@ -18,9 +18,14 @@ $tempBase = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $testDirectory = Join-Path $tempBase ('lofi-planner-check-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testDirectory | Out-Null
 try {
-    $isolatedApp = Join-Path $testDirectory 'Plan.ps1'
+    $testSource = Join-Path $testDirectory 'src'
+    $testScripts = Join-Path $testDirectory 'scripts'
+    [void][IO.Directory]::CreateDirectory($testSource)
+    [void][IO.Directory]::CreateDirectory($testScripts)
+    $isolatedApp = Join-Path $testSource 'Plan.ps1'
     Copy-Item -LiteralPath $appPath -Destination $isolatedApp
-    Copy-Item -LiteralPath (Join-Path $repoRoot 'src\PlannerStore.psm1') -Destination $testDirectory
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'src\PlannerStore.psm1') -Destination $testSource
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts\Add-PlannerBlock.ps1') -Destination $testScripts
     & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -STA -ExecutionPolicy Bypass -File $isolatedApp -Verify
     if ($LASTEXITCODE -ne 0) { throw "Planner verification exited with $LASTEXITCODE" }
     'PASS: PowerShell syntax, personal-data boundary, isolated WPF behavior verification'

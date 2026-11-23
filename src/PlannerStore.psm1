@@ -26,17 +26,19 @@ function Write-PlannerText {
 function Get-PlannerDateKey([DateTimeOffset]$Now) { $Now.ToString('yyyy-MM-dd', $Invariant) }
 
 function New-PlannerDay([string]$Date) {
-    [pscustomobject]@{ Date = $Date; ArchivedAt = $null; Tasks = @(); Notes = @() }
+    [pscustomobject]@{ Date = $Date; ArchivedAt = $null; Tasks = @(); Notes = @(); Blocks = @() }
 }
 
 function New-PlannerEvent {
-    param([string]$Type, $Task, [string]$PlanDate, [DateTimeOffset]$Now, $PreviousState, $NewState)
+    param([string]$Type, $Task, [string]$PlanDate, [DateTimeOffset]$Now, $PreviousState, $NewState, [string]$BlockId)
 
-    [pscustomobject]@{
+    $event = [pscustomobject]@{
         Id = [guid]::NewGuid().ToString('N'); Type = $Type; TaskId = $Task.Id; Text = $Task.Text
         PlanDate = $PlanDate; OccurredAt = $Now.ToString('o', $Invariant)
         PreviousState = $PreviousState; NewState = $NewState
     }
+    if ($BlockId) { $event | Add-Member -NotePropertyName BlockId -NotePropertyValue $BlockId }
+    $event
 }
 
 function Save-PlannerStore([string]$Root, [hashtable]$State) {
@@ -47,10 +49,18 @@ function Save-PlannerStore([string]$Root, [hashtable]$State) {
 
 function Read-PlannerStore([string]$Path) {
     $source = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($source.SchemaVersion -ne 1 -or $source.Days -isnot [pscustomobject] -or $source.Events -isnot [array]) {
+    if ($source.SchemaVersion -notin @(1, 2) -or $source.Days -isnot [pscustomobject] -or $source.Events -isnot [array]) {
         throw 'Invalid or unsupported planner data.'
     }
     $days = @{}
+    $usedIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $seenBlocks = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    if ($source.SchemaVersion -eq 2) {
+        if ($source.BlockIds -isnot [array]) { throw 'Missing block ID history.' }
+        foreach ($id in $source.BlockIds) {
+            if ($id -isnot [string] -or $id -cnotmatch '\A[a-z0-9][a-z0-9_-]{0,79}\z' -or -not $usedIds.Add($id)) { throw 'Invalid block ID history.' }
+        }
+    }
     foreach ($entry in $source.Days.PSObject.Properties) {
         $day = $entry.Value
         if ($entry.Name -notmatch '^\d{4}-\d{2}-\d{2}$' -or $day.Date -cne $entry.Name -or
@@ -66,6 +76,17 @@ function Read-PlannerStore([string]$Path) {
         foreach ($note in $day.Notes) {
             if (-not $note.Id -or $note.Text -isnot [string]) { throw 'Invalid planner note.' }
         }
+        if ($source.SchemaVersion -eq 1) { $day | Add-Member -NotePropertyName Blocks -NotePropertyValue @() -Force }
+        if ($day.Blocks -isnot [array]) { throw 'Invalid planner blocks.' }
+        foreach ($block in $day.Blocks) {
+            if ($block.Id -isnot [string] -or -not $usedIds.Contains($block.Id) -or -not $seenBlocks.Add($block.Id) -or
+                $block.Title -isnot [string] -or [string]::IsNullOrWhiteSpace($block.Title) -or $block.Subtasks -isnot [array] -or $block.IsCollapsed -isnot [bool]) { throw 'Invalid planner block.' }
+            $subtaskIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+            foreach ($task in $block.Subtasks) {
+                if ($task.Id -isnot [string] -or -not $task.Id -or -not $subtaskIds.Add($task.Id) -or
+                    $task.Text -isnot [string] -or [string]::IsNullOrWhiteSpace($task.Text) -or $task.IsCompleted -isnot [bool]) { throw 'Invalid planner subtask.' }
+            }
+        }
         $days.Add($entry.Name, $day)
     }
     if (-not $source.ActiveDate -or -not $days.ContainsKey([string]$source.ActiveDate)) { throw 'Missing active planner day.' }
@@ -74,7 +95,7 @@ function Read-PlannerStore([string]$Path) {
             -not $event.OccurredAt -or -not $event.PlanDate -or -not $days.ContainsKey([string]$event.PlanDate)) { throw 'Invalid planner event.' }
         [void][DateTimeOffset]::ParseExact($event.OccurredAt, 'o', $Invariant)
     }
-    @{ SchemaVersion = 1; ActiveDate = [string]$source.ActiveDate; Days = $days; Events = $source.Events }
+    @{ SchemaVersion = $source.SchemaVersion; ActiveDate = [string]$source.ActiveDate; Days = $days; Events = $source.Events; BlockIds = @($usedIds | ForEach-Object { $_ }) }
 }
 
 function Import-PlannerLegacy([string]$Root, $Day, [DateTimeOffset]$Now, [array]$LegacyTasks) {
@@ -120,14 +141,26 @@ function Open-PlannerStore {
     param([string]$Root, [DateTimeOffset]$Now, [array]$LegacyTasks)
 
     $path = Join-Path $Root 'state.json'
-    if (Test-Path -LiteralPath $path) { return (Read-PlannerStore $path) }
-    if (Test-Path -LiteralPath ($path + '.bak')) { throw 'Planner data is missing. The backup was preserved.' }
+    if (Test-Path -LiteralPath $path) {
+        $state = Read-PlannerStore $path
+        if ($state.SchemaVersion -eq 1) {
+            $backup = Join-Path $Root ('state.schema-v1.' + [guid]::NewGuid().ToString('N') + '.bak')
+            [IO.File]::Copy($path, $backup)
+            $state.SchemaVersion = 2
+            Save-PlannerStore $Root $state
+        }
+        return $state
+    }
+    if ((Test-Path -LiteralPath ($path + '.bak')) -or
+        ([IO.Directory]::Exists($Root) -and (Get-ChildItem -LiteralPath $Root -File -Filter 'state.schema-v1.*.bak' | Select-Object -First 1))) {
+        throw 'Planner data is missing. The backup was preserved.'
+    }
 
     [void][IO.Directory]::CreateDirectory($Root)
     $date = Get-PlannerDateKey $Now
     $day = New-PlannerDay $date
     $events = @(Import-PlannerLegacy $Root $day $Now $LegacyTasks)
-    $state = @{ SchemaVersion = 1; ActiveDate = $date; Days = @{}; Events = $events }
+    $state = @{ SchemaVersion = 2; ActiveDate = $date; Days = @{}; Events = $events; BlockIds = @() }
     $state.Days.Add($date, $day)
     Save-PlannerStore $Root $state
     $state
@@ -142,7 +175,7 @@ function Invoke-PlannerChange {
 
     if ($ExpectedDate -cne $State.ActiveDate) { return $State }
     $day = $State.Days[$ExpectedDate]
-    $updated = [pscustomobject]@{ Date = $day.Date; ArchivedAt = $null; Tasks = $day.Tasks; Notes = $day.Notes }
+    $updated = [pscustomobject]@{ Date = $day.Date; ArchivedAt = $null; Tasks = $day.Tasks; Notes = $day.Notes; Blocks = $day.Blocks }
     $event = $null
     if ($Action -in @('create_task', 'create_note')) {
         if ([string]::IsNullOrWhiteSpace($Text) -or $Text.Length -gt 10000) { throw 'Invalid text length.' }
@@ -190,7 +223,7 @@ function Sync-PlannerDay {
     $next = $State.Clone()
     $next.Days = $State.Days.Clone()
     $next.Days[$active] = [pscustomobject]@{
-        Date = $active; Tasks = $day.Tasks; Notes = $day.Notes; ArchivedAt = $Now.ToString('o', $Invariant)
+        Date = $active; Tasks = $day.Tasks; Notes = $day.Notes; Blocks = $day.Blocks; ArchivedAt = $Now.ToString('o', $Invariant)
     }
     $next.Days.Add($date, (New-PlannerDay $date))
     $next.ActiveDate = $date
@@ -202,8 +235,155 @@ function Get-PlannerCompletedTotal([hashtable]$State) {
     $count = 0
     foreach ($day in $State.Days.Values) {
         foreach ($task in $day.Tasks) { if ($task.IsCompleted) { $count++ } }
+        foreach ($block in $day.Blocks) {
+            foreach ($task in $block.Subtasks) { if ($task.IsCompleted) { $count++ } }
+        }
     }
     $count
+}
+
+function Read-PlannerBlockRequest([string]$Path) {
+    $file = Get-Item -LiteralPath $Path
+    if ($file.PSIsContainer -or $file.Length -gt 1MB) { throw 'Expected a JSON file of at most 1 MiB.' }
+    $block = [IO.File]::ReadAllText($file.FullName, [Text.UTF8Encoding]::new($false, $true)) | ConvertFrom-Json
+    if ($block -isnot [pscustomobject] -or $block.Id -isnot [string] -or
+        $block.Id -cnotmatch '\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}\z' -or $block.Title -isnot [string] -or
+        [string]::IsNullOrWhiteSpace($block.Title) -or $block.Title.Trim().Length -gt 160 -or
+        $block.Subtasks -isnot [array] -or $block.Subtasks.Count -gt 200) {
+        throw 'Expected Id (1–80 ASCII letters, digits, hyphens or underscores), Title (1–160 characters) and Subtasks (up to 200 entries).'
+    }
+    $subtasks = @(foreach ($item in $block.Subtasks) {
+        if ($item -isnot [pscustomobject] -or $item.Text -isnot [string] -or [string]::IsNullOrWhiteSpace($item.Text) -or
+            $item.Text.Trim().Length -gt 1000 -or ($item.PSObject.Properties['IsCompleted'] -and $item.IsCompleted -isnot [bool])) {
+            throw 'Each subtask needs Text (1–1000 characters) and optionally a boolean IsCompleted.'
+        }
+        [pscustomobject]@{ Text = $item.Text.Trim(); IsCompleted = $item.IsCompleted -eq $true }
+    })
+    [pscustomobject]@{ Id = $block.Id.ToLowerInvariant(); Title = $block.Title.Trim(); Subtasks = $subtasks }
+}
+
+function Submit-PlannerBlock {
+    param([string]$Root, [string]$File)
+    $block = Read-PlannerBlockRequest $File
+    $inbox = Join-Path $Root 'block-inbox'
+    [void][IO.Directory]::CreateDirectory($inbox)
+    $pendingPath = Join-Path $inbox ('block-' + $block.Id + '.json')
+    $temp = Join-Path $inbox ('.lofi-' + [guid]::NewGuid().ToString('N') + '.tmp')
+    try {
+        Write-PlannerText $temp (ConvertTo-Json -InputObject $block -Depth 5 -Compress)
+        # Move publishes a complete request and never overwrites an earlier submission.
+        try { [IO.File]::Move($temp, $pendingPath); "Queued block $($block.Id)." }
+        catch [IO.IOException] {
+            # Win32 ERROR_FILE_EXISTS / ERROR_ALREADY_EXISTS also covers a file
+            # consumed by the planner between the failed move and this catch.
+            if (($_.Exception.HResult -band 0xFFFF) -notin @(80,183)) { throw }
+            "Block $($block.Id) was already queued."
+        }
+    } finally { [IO.File]::Delete($temp) }
+}
+
+function New-PlannerSubtask([string]$Text, [bool]$Completed, [DateTimeOffset]$Now) {
+    [pscustomobject]@{ Id = [guid]::NewGuid().ToString('N'); Text = $Text; IsCompleted = $Completed; CreatedAt = $Now.ToString('o', $Invariant) }
+}
+
+function Set-PlannerBlock {
+    param([string]$Root, [hashtable]$State, [string]$Date, [DateTimeOffset]$Now,
+        [ValidateSet('create','add','complete','uncomplete','delete_subtask','delete_block','toggle')][string]$Action,
+        [string]$BlockId, [string]$TaskId, [string]$Text, $Request)
+
+    if ($Date -cne $State.ActiveDate -or $Date -cne (Get-PlannerDateKey $Now)) { return $State }
+    $day = $State.Days[$Date]
+    $blocks = $day.Blocks
+    $ids = $State.BlockIds
+    $events = @()
+    if ($Action -eq 'create') {
+        if ($Request) { $BlockId = $Request.Id; $Text = $Request.Title }
+        else { $BlockId = [guid]::NewGuid().ToString('N') }
+        if ($ids -contains $BlockId) { return $State }
+        if ([string]::IsNullOrWhiteSpace($Text) -or $Text.Trim().Length -gt 160) { throw 'Invalid block title.' }
+        $tasks = @(foreach ($item in $Request.Subtasks) { New-PlannerSubtask $item.Text $item.IsCompleted $Now })
+        $blocks = @($blocks) + [pscustomobject]@{ Id = $BlockId; Title = $Text.Trim(); Subtasks = $tasks; IsCollapsed = $false }
+        $ids = @($ids) + $BlockId
+        $events = @(foreach ($task in $tasks) {
+            New-PlannerEvent -Type 'created' -Task $task -PlanDate $Date -Now $Now -NewState 'open' -BlockId $BlockId
+            if ($task.IsCompleted) {
+                New-PlannerEvent 'completed' $task $Date $Now 'open' 'completed' $BlockId
+            }
+        })
+    } else {
+        $block = $blocks | Where-Object Id -CEQ $BlockId | Select-Object -First 1
+        if (-not $block) { return $State }
+        $replacement = [pscustomobject]@{ Id = $block.Id; Title = $block.Title; Subtasks = $block.Subtasks; IsCollapsed = $block.IsCollapsed }
+        switch ($Action) {
+            toggle { $replacement.IsCollapsed = -not $block.IsCollapsed }
+            add {
+                if ([string]::IsNullOrWhiteSpace($Text) -or $Text.Trim().Length -gt 1000 -or $block.Subtasks.Count -ge 200) { throw 'Invalid text or too many subtasks.' }
+                $task = New-PlannerSubtask $Text.Trim() $false $Now
+                $replacement.Subtasks = @($block.Subtasks) + $task
+                $events = @(New-PlannerEvent -Type 'created' -Task $task -PlanDate $Date -Now $Now -NewState 'open' -BlockId $BlockId)
+            }
+            delete_block {
+                $events = @(foreach ($task in $block.Subtasks) {
+                    $previous = if ($task.IsCompleted) { 'completed' } else { 'open' }
+                    New-PlannerEvent 'deleted' $task $Date $Now $previous 'deleted' $BlockId
+                })
+                $replacement = $null
+            }
+            default {
+                $task = $block.Subtasks | Where-Object Id -CEQ $TaskId | Select-Object -First 1
+                if (-not $task) { return $State }
+                $previous = if ($task.IsCompleted) { 'completed' } else { 'open' }
+                if ($Action -eq 'delete_subtask') {
+                    $replacement.Subtasks = @($block.Subtasks | Where-Object Id -CNE $TaskId)
+                    $events = @(New-PlannerEvent 'deleted' $task $Date $Now $previous 'deleted' $BlockId)
+                } else {
+                    $completed = $Action -eq 'complete'
+                    if ($task.IsCompleted -eq $completed) { return $State }
+                    $updated = [pscustomobject]@{ Id = $task.Id; Text = $task.Text; CreatedAt = $task.CreatedAt; IsCompleted = $completed }
+                    $replacement.Subtasks = @(foreach ($item in $block.Subtasks) { if ($item.Id -ceq $TaskId) { $updated } else { $item } })
+                    $type = if ($completed) { 'completed' } else { 'uncompleted' }
+                    $status = if ($completed) { 'completed' } else { 'open' }
+                    $events = @(New-PlannerEvent $type $task $Date $Now $previous $status $BlockId)
+                }
+            }
+        }
+        $blocks = @(foreach ($item in $blocks) {
+            if ($item.Id -cne $BlockId) { $item } elseif ($null -ne $replacement) { $replacement }
+        })
+    }
+    $next = $State.Clone()
+    $next.Days = $State.Days.Clone()
+    $next.Days[$Date] = [pscustomobject]@{ Date = $Date; ArchivedAt = $null; Tasks = $day.Tasks; Notes = $day.Notes; Blocks = $blocks }
+    $next.BlockIds = $ids
+    $next.Events = @($State.Events) + $events
+    Save-PlannerStore $Root $next
+    $next
+}
+
+function Receive-PlannerBlock {
+    param([string]$Root, [hashtable]$State, [DateTimeOffset]$Now)
+    $result = @{ State = $State; Imported = 0; Rejected = 0; Error = $false }
+    $inbox = Join-Path $Root 'block-inbox'
+    if (-not [IO.Directory]::Exists($inbox) -or $State.ActiveDate -cne (Get-PlannerDateKey $Now)) { return $result }
+    foreach ($file in (Get-ChildItem -LiteralPath $inbox -File -Filter '*.json' | Sort-Object LastWriteTimeUtc, Name | Select-Object -First 10)) {
+        try {
+            try {
+                $block = Read-PlannerBlockRequest $file.FullName
+                if ($file.BaseName -cne ('block-' + $block.Id)) { throw 'Request filename does not match its ID.' }
+            } catch {
+                [IO.File]::Move($file.FullName, ($file.FullName + '.' + [guid]::NewGuid().ToString('N') + '.rejected'))
+                $result.Rejected++
+                continue
+            }
+            $next = Set-PlannerBlock -Root $Root -State $result.State -Date $State.ActiveDate -Now $Now -Action create -Request $block
+            if (-not [object]::ReferenceEquals($result.State, $next)) { $result.State = $next; $result.Imported++ }
+            [IO.File]::Delete($file.FullName)
+        } catch {
+            $result.Error = $true
+            break
+        }
+    }
+    $result
 }
 
 function Export-PlannerJournal {
@@ -217,4 +397,4 @@ function Export-PlannerJournal {
     Write-PlannerText -Path $Path -Text $lines.ToString()
 }
 
-Export-ModuleMember -Function Open-PlannerStore, Invoke-PlannerChange, Get-PlannerDateKey, Write-PlannerText, Sync-PlannerDay, Get-PlannerCompletedTotal, Export-PlannerJournal
+Export-ModuleMember -Function Open-PlannerStore, Invoke-PlannerChange, Get-PlannerDateKey, Write-PlannerText, Sync-PlannerDay, Get-PlannerCompletedTotal, Export-PlannerJournal, Set-PlannerBlock, Submit-PlannerBlock, Receive-PlannerBlock

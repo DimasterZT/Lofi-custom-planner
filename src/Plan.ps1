@@ -125,7 +125,7 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
       <Button x:Name="BackToCalendar" Grid.Column="2" Content="←" Width="29" Height="27" Padding="0" ToolTip="До календаря" AutomationProperties.Name="До календаря" Visibility="Collapsed"/>
       <Popup x:Name="AddMenu" PlacementTarget="{Binding ElementName=AddButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
        <Border Background="{DynamicResource Canvas}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="5">
-        <StackPanel><Button x:Name="AddTaskType" Content="Задача" Margin="0,0,0,3"/><Button x:Name="AddNoteType" Content="Нотатка"/></StackPanel>
+        <StackPanel><Button x:Name="AddTaskType" Content="Задача" Margin="0,0,0,3"/><Button x:Name="AddNoteType" Content="Нотатка" Margin="0,0,0,3"/><Button x:Name="AddBlockType" Content="Блок"/></StackPanel>
        </Border>
       </Popup>
      </Grid>
@@ -133,6 +133,7 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
       <StackPanel x:Name="Tasks"><StackPanel.LayoutTransform><ScaleTransform x:Name="TaskScale" ScaleX="1" ScaleY="1"/></StackPanel.LayoutTransform>
        <TextBlock x:Name="EmptyDay" Text="Планер поки порожній. Натисни +, щоб почати." Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="Wrap" Margin="0,10"/>
        <StackPanel x:Name="TaskList"/>
+       <StackPanel x:Name="BlockList"/>
        <StackPanel x:Name="NotesSection" Visibility="Collapsed" Margin="0,12,0,0">
         <TextBlock Text="НОТАТКИ" Foreground="{DynamicResource Accent}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"/>
         <StackPanel x:Name="NotesList"/>
@@ -223,8 +224,11 @@ foreach ($name in @('DayToolbar','ProgressPanel','CalendarButton','BackToCalenda
 foreach ($name in @('BackgroundLayer','BackgroundPhoto','BackgroundChoose','BackgroundRemove','BlurControls','BlurSlider','BlurValue','SettingsScroll')) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
+$AddBlockType = $window.FindName('AddBlockType')
+$BlockList = $window.FindName('BlockList')
 $culture=[cultureinfo]::GetCultureInfo('uk-UA')
 $script:editorAction = 'create_note'
+$script:editorBlock = $null
 $script:editorDate = $script:planner.ActiveDate
 $script:currentView = 'today'
 $script:settingsReturn = 'today'
@@ -236,8 +240,9 @@ $blurTimer = [Windows.Threading.DispatcherTimer]::new()
 $blurTimer.Interval = [TimeSpan]::FromMilliseconds(320)
 function Brush([string]$hex) { return [Windows.Media.BrushConverter]::new().ConvertFromString($hex) }
 function Update-Progress($day) {
-    $count = $day.Tasks.Count
-    $done = @($day.Tasks | Where-Object IsCompleted).Count
+    $items = @(Get-DayTasks $day)
+    $count = $items.Count
+    $done = @($items | Where-Object IsCompleted).Count
     $TaskCount.Text = "Задачі: $count"
     $Progress.Text = "Виконано $done із $count"
     $ProgressBar.Maximum = [Math]::Max(1, $count)
@@ -268,14 +273,12 @@ function Render-Notes($day) {
     $NotesSection.Visibility = if ($day.Notes.Count -gt 0) { 'Visible' } else { 'Collapsed' }
 }
 function Convert-PlannerDate([string]$date) { [datetime]::ParseExact($date, 'yyyy-MM-dd', [cultureinfo]::InvariantCulture) }
-function Render-Day($day, [bool]$editable = $true) {
-    $date = Convert-PlannerDate $day.Date
-    $DayLabel.Text = $culture.TextInfo.ToTitleCase($date.ToString('dddd', $culture))
-    $DateLabel.Text = $date.ToString('d MMMM yyyy', $culture)
-    $TaskList.Children.Clear()
-    foreach ($task in $day.Tasks) {
+function Get-DayTasks($day) {
+    $day.Tasks
+    foreach ($block in $day.Blocks) { $block.Subtasks }
+}
+function New-TaskRow($task, $target, [bool]$editable) {
         $row = [Windows.Controls.DockPanel]::new()
-        $target = @{ Id = $task.Id; Date = $day.Date }
         if ($editable) {
             $delete = [Windows.Controls.Button]::new()
             $delete.Content = '×'; $delete.Width = 27; $delete.Height = 26
@@ -283,7 +286,10 @@ function Render-Day($day, [bool]$editable = $true) {
             $delete.ToolTip = 'Видалити задачу'; $delete.Tag = $target
             [Windows.Automation.AutomationProperties]::SetName($delete, "Видалити задачу: $($task.Text)")
             [Windows.Controls.DockPanel]::SetDock($delete, 'Right')
-            $delete.Add_Click({ param($sender) Change-TaskRow 'delete_task' $sender.Tag })
+            $delete.Add_Click({ param($sender)
+                if ($sender.Tag.BlockId) { Change-BlockRow 'delete_subtask' $sender.Tag }
+                else { Change-TaskRow 'delete_task' $sender.Tag }
+            })
             [void]$row.Children.Add($delete)
         }
         $box = [Windows.Controls.CheckBox]::new()
@@ -294,15 +300,90 @@ function Render-Day($day, [bool]$editable = $true) {
         [Windows.Automation.AutomationProperties]::SetName($box, $task.Text)
         if ($editable) {
             $box.Add_Click({ param($sender)
-                $action = if ($sender.IsChecked) { 'complete_task' } else { 'reopen_task' }
-                Change-TaskRow $action $sender.Tag $sender
+                if ($sender.Tag.BlockId) {
+                    $action = if ($sender.IsChecked) { 'complete' } else { 'uncomplete' }
+                    Change-BlockRow $action $sender.Tag $sender
+                } else {
+                    $action = if ($sender.IsChecked) { 'complete_task' } else { 'reopen_task' }
+                    Change-TaskRow $action $sender.Tag $sender
+                }
             })
-        } else { $box.IsHitTestVisible = $false; $box.Focusable = $false; $box.IsTabStop = $false }
+        } else { $box.IsEnabled = $false; $box.IsHitTestVisible = $false; $box.Focusable = $false; $box.IsTabStop = $false }
         [void]$row.Children.Add($box)
-        [void]$TaskList.Children.Add($row)
+        $row
+}
+function New-BlockCard($block, [string]$dayDate, [bool]$editable) {
+    $card = [Windows.Controls.Border]::new()
+    $card.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, 'Soft')
+    $card.CornerRadius = [Windows.CornerRadius]::new(9)
+    $card.Margin = [Windows.Thickness]::new(0,5,0,5)
+    $card.Padding = [Windows.Thickness]::new(8)
+    $contents = [Windows.Controls.StackPanel]::new()
+    $card.Child = $contents
+
+    $target = @{ Date = $dayDate; BlockId = $block.Id }
+    $header = [Windows.Controls.DockPanel]::new()
+    $toggle = [Windows.Controls.Button]::new()
+    $toggle.HorizontalContentAlignment = 'Stretch'
+    $toggle.Padding = [Windows.Thickness]::new(6,4,6,4)
+    $toggleText = [Windows.Controls.TextBlock]::new()
+    $toggleText.TextWrapping = 'Wrap'
+    $done = @($block.Subtasks | Where-Object IsCompleted).Count
+    $summary = "$($block.Title) · $done/$($block.Subtasks.Count)"
+    $caret = if ($block.IsCollapsed) { '▸' } else { '▾' }
+    $toggleText.Text = "$caret $summary"
+    $toggleText.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Ink')
+    $toggle.Content = $toggleText
+    [Windows.Automation.AutomationProperties]::SetName($toggle, "Розгорнути або згорнути: $summary")
+
+    $body = [Windows.Controls.StackPanel]::new()
+    $body.Margin = [Windows.Thickness]::new(4,4,0,0)
+    $body.Visibility = if ($block.IsCollapsed) { 'Collapsed' } else { 'Visible' }
+    $toggle.Tag = @{ Target = $target; Body = $body; Label = $toggleText; Summary = $summary; Editable = $editable }
+    $toggle.Add_Click({ param($sender)
+        $view = $sender.Tag
+        if ($view.Editable -and -not (Change-BlockRow 'toggle' $view.Target)) { return }
+        $opening = $view.Body.Visibility -eq 'Collapsed'
+        $view.Body.Visibility = if ($opening) { 'Visible' } else { 'Collapsed' }
+        $arrow = if ($opening) { '▾' } else { '▸' }
+        $view.Label.Text = "$arrow $($view.Summary)"
+    })
+    if ($editable) {
+        $remove = [Windows.Controls.Button]::new()
+        $remove.Content = '×'; $remove.Width = 27
+        $remove.Padding = [Windows.Thickness]::new(0)
+        $remove.Margin = [Windows.Thickness]::new(6,0,0,0)
+        $remove.ToolTip = 'Видалити блок'; $remove.Tag = $target
+        [Windows.Automation.AutomationProperties]::SetName($remove, "Видалити блок: $($block.Title)")
+        [Windows.Controls.DockPanel]::SetDock($remove, 'Right')
+        $remove.Add_Click({ param($sender) [void](Change-BlockRow 'delete_block' $sender.Tag) })
+        [void]$header.Children.Add($remove)
     }
+    [void]$header.Children.Add($toggle)
+    [void]$contents.Children.Add($header)
+    foreach ($task in $block.Subtasks) {
+        [void]$body.Children.Add((New-TaskRow $task @{ Date = $dayDate; BlockId = $block.Id; Id = $task.Id } $editable))
+    }
+    if ($editable) {
+        $add = [Windows.Controls.Button]::new()
+        $add.Content = '+ Підзадача'; $add.Tag = $target; $add.HorizontalAlignment = 'Left'
+        $add.Margin = [Windows.Thickness]::new(0,4,0,0)
+        $add.Add_Click({ param($sender) Show-Editor 'add_subtask' $sender.Tag })
+        [void]$body.Children.Add($add)
+    }
+    [void]$contents.Children.Add($body)
+    $card
+}
+function Render-Day($day, [bool]$editable = $true) {
+    $date = Convert-PlannerDate $day.Date
+    $DayLabel.Text = $culture.TextInfo.ToTitleCase($date.ToString('dddd', $culture))
+    $DateLabel.Text = $date.ToString('d MMMM yyyy', $culture)
+    $TaskList.Children.Clear()
+    foreach ($task in $day.Tasks) { [void]$TaskList.Children.Add((New-TaskRow $task @{ Id = $task.Id; Date = $day.Date } $editable)) }
+    $BlockList.Children.Clear()
+    foreach ($block in $day.Blocks) { [void]$BlockList.Children.Add((New-BlockCard $block $day.Date $editable)) }
     $EmptyDay.Text = if ($editable) { 'Планер поки порожній. Натисни +, щоб почати.' } else { 'Цей планер порожній.' }
-    $EmptyDay.Visibility = if ($day.Tasks.Count -eq 0 -and $day.Notes.Count -eq 0) { 'Visible' } else { 'Collapsed' }
+    $EmptyDay.Visibility = if ($day.Tasks.Count -eq 0 -and $day.Notes.Count -eq 0 -and $day.Blocks.Count -eq 0) { 'Visible' } else { 'Collapsed' }
     Render-Notes $day
     Update-Progress $day
 }
@@ -325,13 +406,18 @@ function New-CalendarCard($day) {
     $heading.FontSize = 14; $heading.FontWeight = 'SemiBold'
     $heading.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Ink')
     [void]$preview.Children.Add($heading)
-    $done = @($day.Tasks | Where-Object IsCompleted).Count
+    $items = @(Get-DayTasks $day)
+    $done = @($items | Where-Object IsCompleted).Count
     $summary = [Windows.Controls.TextBlock]::new()
-    $summary.Text = "$done із $($day.Tasks.Count) виконано"
+    $summary.Text = "$done із $($items.Count) виконано"
     $summary.FontSize = 11; $summary.Margin = [Windows.Thickness]::new(0,3,0,6)
     $summary.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Muted')
     [void]$preview.Children.Add($summary)
-    $snippets = @(foreach ($task in ($day.Tasks | Select-Object -First 2)) {
+    $snippets = @(foreach ($block in ($day.Blocks | Select-Object -First 2)) {
+        $finished = @($block.Subtasks | Where-Object IsCompleted).Count
+        "▸ $($block.Title -replace '\s+', ' ') · $finished/$($block.Subtasks.Count)"
+    })
+    $snippets += @(foreach ($task in ($day.Tasks | Select-Object -First (2 - $snippets.Count))) {
         $mark = if ($task.IsCompleted) { '✓' } else { '○' }
         "$mark $($task.Text -replace '\s+', ' ')"
     })
@@ -419,6 +505,14 @@ function Sync-ActiveDay([DateTimeOffset]$now = (Get-PlannerNow)) {
     $script:clockProblem = ''
     $script:editorDate = $script:planner.ActiveDate
     if ($NoteInput.Text) { $NoteError.Text = 'Настав новий день. Чернетку буде додано до дати, показаної вище.' }
+    if ($script:editorAction -eq 'add_subtask' -and $script:editorBlock.Date -cne $script:editorDate) {
+        $script:editorAction = 'create_task'
+        $script:editorBlock = $null
+        $EditorTitle.Text = 'Нова задача'
+        $NoteInput.MaxLength = 10000
+        $NoteInput.AcceptsReturn = $true
+        $NoteError.Text = 'Блок в архіві. Чернетку можна зберегти як задачу нового дня.'
+    }
     if ($script:currentView -eq 'editor') { Show-PlannerView 'editor' }
     elseif ($script:currentView -ne 'settings') { Show-PlannerView 'today' }
     $SaveStatus.Text = 'Попередній день додано до календаря'
@@ -448,12 +542,40 @@ function Change-TaskRow([string]$action, $target, $box = $null) {
         if ($Verify) { throw }
     }
 }
-function Show-Editor([string]$action) {
-    if ((Sync-ActiveDay) -eq 'blocked') { return }
-    if ($action -ne $script:editorAction) { $NoteInput.Clear() }
+function Change-BlockRow([string]$action, $target, $box = $null) {
+    $now = Get-PlannerNow
+    $status = Sync-ActiveDay $now
+    if ($status -ne 'ready' -or $target.Date -cne $script:planner.ActiveDate) {
+        if ($status -eq 'blocked' -and $box) { $box.IsChecked = -not $box.IsChecked }
+        return $false
+    }
+    try {
+        $script:planner = Set-PlannerBlock -Root $dataRoot -State $script:planner -Date $target.Date -Now $now -Action $action -BlockId $target.BlockId -TaskId $target.Id
+        if ($action -ne 'toggle') { Render-Day $script:planner.Days[$target.Date] }
+        $SaveStatus.Text = 'Зміни блоку збережено'
+        return $true
+    } catch {
+        if ($box) { $box.IsChecked = -not $box.IsChecked }
+        $SaveStatus.Text = 'Не вдалося зберегти зміни блоку.'
+        if ($Verify) { throw }
+        return $false
+    }
+}
+function Show-Editor([string]$action, $target = $null) {
+    $status = Sync-ActiveDay
+    if ($status -eq 'blocked' -or ($target -and $target.Date -cne $script:planner.ActiveDate)) { return }
+    if ($action -ne $script:editorAction -or $target.BlockId -cne $script:editorBlock.BlockId) { $NoteInput.Clear() }
     $script:editorAction = $action
+    $script:editorBlock = $target
     $script:editorDate = $script:planner.ActiveDate
-    $EditorTitle.Text = if ($action -eq 'create_task') { 'Нова задача' } else { 'Нова нотатка' }
+    $EditorTitle.Text = switch ($action) {
+        create_task { 'Нова задача' }
+        create_block { 'Новий блок' }
+        add_subtask { 'Нова підзадача' }
+        default { 'Нова нотатка' }
+    }
+    $NoteInput.MaxLength = switch ($action) { create_block { 160 }; add_subtask { 1000 }; default { 10000 } }
+    $NoteInput.AcceptsReturn = $action -ne 'create_block'
     $NoteInput.ToolTip = 'Введи текст'
     $NoteError.Text = ''
     Show-PlannerView 'editor'
@@ -468,16 +590,36 @@ function Save-Editor {
     $value = $NoteInput.Text.Trim()
     if ([string]::IsNullOrWhiteSpace($value)) { $NoteError.Text = 'Спершу введи текст.'; return }
     try {
-        $script:planner = Invoke-PlannerChange -Root $dataRoot -State $script:planner -ExpectedDate $script:editorDate -Action $script:editorAction -Text $value -Now $now
+        if ($script:editorAction -in @('create_block', 'add_subtask')) {
+            $action = if ($script:editorAction -eq 'create_block') { 'create' } else { 'add' }
+            $script:planner = Set-PlannerBlock -Root $dataRoot -State $script:planner -Date $script:editorDate -Now $now -Action $action -Text $value -BlockId $script:editorBlock.BlockId
+        } else {
+            $script:planner = Invoke-PlannerChange -Root $dataRoot -State $script:planner -ExpectedDate $script:editorDate -Action $script:editorAction -Text $value -Now $now
+        }
     } catch { $NoteError.Text = 'Не вдалося зберегти. Текст залишився у полі — спробуй ще раз.'; return }
     Close-Editor
-    $SaveStatus.Text = if ($script:editorAction -eq 'create_task') { 'Задачу збережено' } else { 'Нотатку збережено' }
+    $SaveStatus.Text = 'Зміни збережено'
     if ($script:editorAction -eq 'create_note') { $window.UpdateLayout(); $TaskScroll.ScrollToEnd() }
+}
+function Update-PlannerInbox {
+    $now = Get-PlannerNow
+    if ((Sync-ActiveDay $now) -eq 'blocked') { return }
+    try { $result = Receive-PlannerBlock -Root $dataRoot -State $script:planner -Now $now }
+    catch { $SaveStatus.Text = 'Не вдалося відкрити чергу імпорту блоків.'; return }
+    $script:planner = $result.State
+    if ($result.Imported) {
+        if ($script:currentView -eq 'today') { Render-Day $script:planner.Days[$script:planner.ActiveDate] }
+        elseif ($script:currentView -eq 'calendar') { Render-Calendar }
+        elseif ($script:currentView -eq 'editor') { Update-Progress $script:planner.Days[$script:planner.ActiveDate] }
+        $SaveStatus.Text = "Імпортовано блоків: $($result.Imported)"
+    }
+    if ($result.Rejected) { $SaveStatus.Text = 'Некоректний файл блоку позначено як відхилений.' }
+    if ($result.Error) { $SaveStatus.Text = 'Імпорт блоків буде повторено. Перевір доступ до папки даних.' }
 }
 function New-PlannerDayTimer([TimeSpan]$interval) {
     $timer = [Windows.Threading.DispatcherTimer]::new()
     $timer.Interval = $interval
-    $timer.Add_Tick({ [void](Sync-ActiveDay) })
+    $timer.Add_Tick({ Update-PlannerInbox })
     $timer
 }
 function Read-BackgroundImage([string]$path) {
@@ -642,6 +784,7 @@ $AddButton.Add_Click({ $AddMenu.IsOpen = -not $AddMenu.IsOpen; if ($AddMenu.IsOp
 $AddMenu.Add_KeyDown({ param($sender, $eventArgs) if ($eventArgs.Key -eq 'Escape') { $AddMenu.IsOpen = $false; [void]$AddButton.Focus() } })
 $AddTaskType.Add_Click({ $AddMenu.IsOpen = $false; Show-Editor 'create_task' })
 $AddNoteType.Add_Click({ $AddMenu.IsOpen = $false; Show-Editor 'create_note' })
+$AddBlockType.Add_Click({ $AddMenu.IsOpen = $false; Show-Editor 'create_block' })
 $NoteSave.Add_Click({ Save-Editor })
 $NoteCancel.Add_Click({ Close-Editor })
 $SettingsDone.Add_Click({ Show-PlannerView $script:settingsReturn })
@@ -951,11 +1094,147 @@ if ($Verify) {
     if ($script:prefs.BackgroundImage -or $BackgroundRemove.Visibility -ne 'Collapsed') { throw 'Background removal did not persist.' }
     Show-PlannerView 'today'
     Save-VerificationPreview 'preview.png'
+
+    $migrationRoot = Join-Path $PSScriptRoot 'verify-schema'
+    [void][IO.Directory]::CreateDirectory($migrationRoot)
+    $migrationPath = Join-Path $migrationRoot 'state.json'
+    $oldDays = @{}
+    foreach ($savedDay in $script:planner.Days.Values) {
+        $oldDays[$savedDay.Date] = $savedDay | Select-Object Date,ArchivedAt,Tasks,Notes
+    }
+    $oldState = @{ SchemaVersion = 1; ActiveDate = $script:planner.ActiveDate; Days = $oldDays; Events = $script:planner.Events }
+    $oldJson = ConvertTo-Json $oldState -Depth 10
+    Write-PlannerText $migrationPath $oldJson
+    $migrationLock = [IO.File]::Open($migrationPath, 'Open', 'Read', 'Read')
+    try {
+        $failed = $false
+        try { $null = Open-PlannerStore -Root $migrationRoot -Now $script:testNow } catch { $failed = $true }
+        if (-not $failed -or [IO.File]::ReadAllText($migrationPath) -cne $oldJson) { throw 'Failed migration changed the source.' }
+    } finally { $migrationLock.Dispose() }
+    for ($i = 0; $i -lt 2; $i++) {
+        $newState = Open-PlannerStore -Root $migrationRoot -Now $script:testNow
+        $newDay = $newState.Days[$date]
+        if ($newState.SchemaVersion -ne 2 -or $newState.ActiveDate -ne $oldState.ActiveDate -or $newDay.Blocks.Count -ne 0 -or
+            $newDay.Tasks[0].Id -ne $oldDays[$date].Tasks[0].Id -or $newDay.Notes[0].Text -ne $oldDays[$date].Notes[0].Text -or
+            $newDay.ArchivedAt -ne $oldDays[$date].ArchivedAt -or ($newState.Events.Id -join ',') -ne ($oldState.Events.Id -join ',')) { throw 'Migration did not preserve data.' }
+    }
+    $backups = @(Get-ChildItem -LiteralPath $migrationRoot -Filter 'state.schema-v1.*.bak')
+    if ($backups.Count -ne 2 -or @($backups | Where-Object { [IO.File]::ReadAllText($_.FullName) -cne $oldJson }).Count -ne 0) { throw 'Migration backup changed or repeated.' }
+
+    $AddBlockType.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $NoteInput.Text = '  '
+    $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if (-not $NoteError.Text) { throw 'Blank block title was accepted.' }
+    $NoteInput.Text = 'Перевірка блоку'
+    $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $active = $script:planner.ActiveDate
+    $manualId = $script:planner.Days[$active].Blocks[0].Id
+    foreach ($taskName in @('Підзадача один','Підзадача два')) {
+        $body = $BlockList.Children[0].Child.Children[1]
+        $body.Children[$body.Children.Count - 1].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+        $NoteInput.Text = $taskName
+        $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    }
+    $body = $BlockList.Children[0].Child.Children[1]
+    $box = $body.Children[0].Children[1]
+    $box.IsChecked = $true
+    $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $header = $BlockList.Children[0].Child.Children[0]
+    $toggle = $header.Children[1]
+    if ($toggle.Content.Text -notmatch '1/2$') { throw 'Block progress did not update.' }
+    $toggle.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($toggle.Tag.Body.Visibility -ne 'Collapsed' -or -not (Open-PlannerStore -Root $dataRoot -Now $script:testNow).Days[$active].Blocks[0].IsCollapsed) {
+        throw 'Block did not persist collapse.'
+    }
+    $toggle.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $body = $toggle.Tag.Body
+    $box = $body.Children[0].Children[1]
+    $box.IsChecked = $false
+    $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $BlockList.Children[0].Child.Children[1].Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $BlockList.Children[0].Child.Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $manualEvents = @($script:planner.Events | Where-Object BlockId -EQ $manualId)
+    if ($BlockList.Children.Count -ne 0 -or ($manualEvents.Type -join ',') -ne 'created,created,completed,uncompleted,deleted,deleted') { throw 'Manual block lifecycle failed.' }
+
+    $importer = Join-Path (Split-Path $PSScriptRoot -Parent) 'scripts\Add-PlannerBlock.ps1'
+    $psExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $fixture = Join-Path $PSScriptRoot 'block-fixture.json'
+    $importId = 'verify-open'
+    Write-PlannerText $fixture '{"Id":"verify-open","Title":"Імпортований блок","Subtasks":[{"Text":"Зроблено","IsCompleted":true},{"Text":"У черзі"}]}'
+    function Submit-VerifyBlock {
+        $response = & $psExe -NoProfile -ExecutionPolicy Bypass -File $importer -File $fixture
+        if ($LASTEXITCODE -ne 0) { throw "Block importer failed: $response" }
+        $response
+    }
+    $fileBefore = [IO.File]::ReadAllText($stateFile)
+    if ((Submit-VerifyBlock) -notmatch 'Queued' -or (Submit-VerifyBlock) -notmatch 'already queued' -or
+        [IO.File]::ReadAllText($stateFile) -cne $fileBefore -or -not $window.IsVisible) { throw 'Importer must only queue data.' }
+    $lock = [IO.File]::Open($stateFile, 'Open', 'Read', 'Read')
+    try {
+        Update-PlannerInbox
+        if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'block-inbox\block-verify-open.json')) -or $BlockList.Children.Count -ne 0) { throw 'Failed import lost its request.' }
+    } finally { $lock.Dispose() }
+    $AddTaskType.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $NoteInput.Text = 'Дія користувача під час імпорту'
+    $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $inboxTimer = New-PlannerDayTimer ([TimeSpan]::FromMilliseconds(20))
+    $script:verifyFrame = [Windows.Threading.DispatcherFrame]::new()
+    $inboxTimer.Add_Tick({ $script:verifyFrame.Continue = $false })
+    try { $inboxTimer.Start(); [Windows.Threading.Dispatcher]::PushFrame($script:verifyFrame) } finally { $inboxTimer.Stop() }
+    $blockEvents = @($script:planner.Events | Where-Object BlockId -EQ $importId)
+    if ($BlockList.Children.Count -ne 1 -or $TaskList.Children.Count -ne 1 -or ($blockEvents.Type -join ',') -ne 'created,completed,created' -or
+        $blockEvents[0].TaskId -ne $blockEvents[1].TaskId -or $blockEvents[0].PlanDate -ne $active -or (Get-PlannerCompletedTotal $script:planner) -ne 4) {
+        throw 'Import into open planner did not preserve both changes.'
+    }
+    $null = Submit-VerifyBlock
+    Update-PlannerInbox
+    if (@($script:planner.Events | Where-Object BlockId -EQ $importId).Count -ne 3) { throw 'Repeated import duplicated events.' }
+
+    $closedFixture = Join-Path $PSScriptRoot 'closed-fixture.json'
+    Write-PlannerText $closedFixture '{"Id":"verify-closed","Title":"Після запуску","Subtasks":[]}'
+    $window.Hide()
+    $fixture = $closedFixture
+    $null = Submit-VerifyBlock
+    $script:testNow = $script:testNow.AddDays(1)
+    $script:planner = Open-PlannerStore -Root $dataRoot -Now $script:testNow
+    Update-PlannerInbox
+    $window.Show()
+    $newDate = $script:planner.ActiveDate
+    if ($script:planner.Days[$newDate].Blocks[0].Id -ne 'verify-closed' -or $script:planner.Days[$newDate].Tasks.Count -ne 0 -or
+        $script:planner.Days[$active].Blocks[0].Id -ne $importId -or (Get-PlannerCompletedTotal $script:planner) -ne 4) { throw 'Startup inbox or archive failed.' }
+    $CalendarButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $archivedCard = $CalendarCards.Children[0]
+    if ($archivedCard.Content.Children[2].Text -notmatch 'Імпортований блок.*1/2') { throw 'Calendar thumbnail omitted the block.' }
+    $archivedCard.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $archivedBlock = $BlockList.Children[0].Child
+    if ($archivedBlock.Children[0].Children.Count -ne 1 -or $archivedBlock.Children[1].Children[0].Children[0].IsEnabled -or
+        -not $archivedBlock.Children[1].Children[0].Children[0].IsChecked) { throw 'Archive block must display the saved checkbox without editing.' }
+    $archivedBlock.Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($archivedBlock.Children[1].Visibility -ne 'Collapsed') { throw 'Archive block cannot collapse.' }
+    Show-PlannerView 'today'
+    $BlockList.Children[0].Child.Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $null = Submit-VerifyBlock
+    Update-PlannerInbox
+    if ($script:planner.Days[$newDate].Blocks.Count -ne 0) { throw 'Deleted ID was accepted again.' }
+    $fixture = Join-Path $PSScriptRoot 'block-fixture.json'
+    $null = Submit-VerifyBlock
+    Update-PlannerInbox
+    if ($script:planner.Days[$newDate].Blocks.Count -ne 0) { throw 'Earlier day ID was accepted again.' }
+    $invalidFixture = Join-Path $PSScriptRoot 'bad-block.json'
+    Write-PlannerText $invalidFixture '{"Id":"bad","Title":"Bad","Subtasks":[{"Text":"bad","IsCompleted":"false"}]}'
+    $invalidResult = Start-Process -FilePath $psExe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $importer + '" -File "' + $invalidFixture + '"') -WindowStyle Hidden -Wait -PassThru -RedirectStandardError (Join-Path $PSScriptRoot 'bad-block.log')
+    if ($invalidResult.ExitCode -eq 0 -or (Test-Path -LiteralPath (Join-Path $dataRoot 'block-inbox\block-bad.json'))) { throw 'Invalid block data was queued.' }
+    Export-PlannerJournal -State $script:planner -Path $journalPath
+    $subtaskJournal = @(Get-Content -LiteralPath $journalPath -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object BlockId -EQ $importId)
+    if ($subtaskJournal.Count -ne 3 -or $subtaskJournal[1].Type -ne 'completed') { throw 'Subtask JSONL export failed.' }
+
     $window.Close()
     'PASS: repeatable WPF task lifecycle, notes, atomic save failure, legacy migration, protected corrupt data, window appearance and position'
     'PASS: WPF timer midnight transition, missed days, draft preservation, read-only calendar, hover metadata and completed total'
     'PASS: calendar JSONL export across three dates, deleted tasks, Unicode, cancel, empty history, replacement and write failure'
     'PASS: PNG and JPEG backgrounds, live blur, persistence, all views, invalid image replacement, fallback and removal'
+    'PASS: schema v1 backup and migration, block UI lifecycle, calendar preview, read-only archive and subtask journal'
+    'PASS: companion script, live inbox, failed write retry, duplicate IDs, invalid input and queued import on startup'
     return
 }
 $dayTimer = New-PlannerDayTimer ([TimeSpan]::FromSeconds(1))
