@@ -41,7 +41,8 @@ function New-PlannerEvent {
     $event
 }
 
-function Save-PlannerStore([string]$Root, [hashtable]$State) {
+function Save-PlannerStore([string]$Root, [hashtable]$State, [int]$PreviousVersion = 0) {
+    if ($PreviousVersion -eq 2 -and $State.SchemaVersion -eq 3) { Backup-PlannerSchema $Root 2 }
     $path = Join-Path $Root 'state.json'
     $json = ConvertTo-Json -InputObject $State -Depth 10 -Compress
     Write-PlannerText -Path $path -Text $json -BackupPath ($path + '.bak')
@@ -233,12 +234,16 @@ function New-PlannerFutureDay {
         throw 'Select a date after today.'
     }
     if ($State.Days.ContainsKey($Date)) { return $State }
-    if ($State.SchemaVersion -eq 2) { Backup-PlannerSchema $Root 2 }
+    $next = Copy-WithPlannerFutureDay $State $Date
+    Save-PlannerStore $Root $next $State.SchemaVersion
+    $next
+}
+
+function Copy-WithPlannerFutureDay([hashtable]$State, [string]$Date) {
     $next = $State.Clone()
     $next.SchemaVersion = 3
     $next.Days = $State.Days.Clone()
     $next.Days.Add($Date, (New-PlannerDay $Date))
-    Save-PlannerStore $Root $next
     $next
 }
 
@@ -275,7 +280,7 @@ function Get-PlannerCompletedTotal([hashtable]$State) {
     $count
 }
 
-function Read-PlannerBlockRequest([string]$Path) {
+function Read-PlannerBlockRequest([string]$Path, [switch]$FromInbox) {
     $file = Get-Item -LiteralPath $Path
     if ($file.PSIsContainer -or $file.Length -gt 1MB) { throw 'Expected a JSON file of at most 1 MiB.' }
     $block = [IO.File]::ReadAllText($file.FullName, [Text.UTF8Encoding]::new($false, $true)) | ConvertFrom-Json
@@ -292,15 +297,42 @@ function Read-PlannerBlockRequest([string]$Path) {
         }
         [pscustomobject]@{ Text = $item.Text.Trim(); IsCompleted = $item.IsCompleted -eq $true }
     })
-    [pscustomobject]@{ Id = $block.Id.ToLowerInvariant(); Title = $block.Title.Trim(); Subtasks = $subtasks }
+    $request = [pscustomobject]@{ Id = $block.Id.ToLowerInvariant(); Title = $block.Title.Trim(); Subtasks = $subtasks }
+    if ($FromInbox -and $block.PSObject.Properties['PlanDate']) {
+        $request | Add-Member -NotePropertyName PlanDate -NotePropertyValue $block.PlanDate
+    }
+    $request
+}
+
+function Resolve-PlannerBlockTarget($Block, [DateTimeOffset]$Now) {
+    $today = Get-PlannerDateKey $Now
+    if (-not $Block.PSObject.Properties['PlanDate']) { return $today }
+    $date = $Block.PlanDate
+    $parsed = [datetime]::MinValue
+    if ($date -isnot [string] -or $date -cnotmatch '\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z' -or
+        -not [datetime]::TryParseExact($date, 'yyyy-MM-dd', $Invariant, [Globalization.DateTimeStyles]::None, [ref]$parsed)) {
+        throw 'Invalid date. Use a real date in YYYY-MM-DD format.'
+    }
+    $order = [string]::CompareOrdinal($date, $today)
+    if ($order -lt 0) { throw "Date $date is in the past. Choose today ($today) or a future date." }
+    if ($order -gt 0 -and ($Block.Subtasks | Where-Object IsCompleted | Select-Object -First 1)) {
+        throw 'Future subtasks can be completed on their planned date. Remove IsCompleted: true from this request.'
+    }
+    $date
 }
 
 function Submit-PlannerBlock {
-    param([string]$Root, [string]$File)
+    param([string]$Root, [string]$File, [string]$Date)
     $block = Read-PlannerBlockRequest $File
+    if ($PSBoundParameters.ContainsKey('Date')) {
+        $block | Add-Member -NotePropertyName PlanDate -NotePropertyValue $Date
+        [void](Resolve-PlannerBlockTarget $block ([DateTimeOffset]::Now))
+    }
     $inbox = Join-Path $Root 'block-inbox'
     [void][IO.Directory]::CreateDirectory($inbox)
-    $pendingPath = Join-Path $inbox ('block-' + $block.Id + '.json')
+    # Older app versions only consume *.json and would ignore the requested date.
+    $extension = if ($PSBoundParameters.ContainsKey('Date')) { '.dated' } else { '.json' }
+    $pendingPath = Join-Path $inbox ('block-' + $block.Id + $extension)
     $temp = Join-Path $inbox ('.lofi-' + [guid]::NewGuid().ToString('N') + '.tmp')
     try {
         Write-PlannerText $temp (ConvertTo-Json -InputObject $block -Depth 5 -Compress)
@@ -324,8 +356,18 @@ function Set-PlannerBlock {
         [ValidateSet('create','add','complete','uncomplete','delete_subtask','delete_block','toggle')][string]$Action,
         [string]$BlockId, [string]$TaskId, [string]$Text, $Request)
 
-    $needsToday = ($null -ne $Request) -or ($Action -in @('complete', 'uncomplete'))
-    if (-not (Test-PlannerDayWritable $State $Date $Now $needsToday)) { return $State }
+    $originalState = $State
+    if ($null -ne $Request -and $Action -eq 'create') {
+        if ($State.BlockIds -contains $Request.Id) { return $State }
+        if (-not $State.Days.ContainsKey($Date) -and $State.ActiveDate -ceq (Get-PlannerDateKey $Now) -and
+            [string]::CompareOrdinal($Date, $State.ActiveDate) -gt 0) {
+            # Prepare the future date in memory. The block, events and date are saved together below.
+            $State = Copy-WithPlannerFutureDay $State $Date
+        }
+    }
+    $needsToday = ($Action -in @('complete', 'uncomplete')) -or
+        ($null -ne $Request -and ($Request.Subtasks | Where-Object IsCompleted | Select-Object -First 1))
+    if (-not (Test-PlannerDayWritable $State $Date $Now $needsToday)) { return $originalState }
     $day = $State.Days[$Date]
     $blocks = $day.Blocks
     $ids = $State.BlockIds
@@ -390,27 +432,37 @@ function Set-PlannerBlock {
     $next.Days[$Date] = [pscustomobject]@{ Date = $Date; ArchivedAt = $null; Tasks = $day.Tasks; Notes = $day.Notes; Blocks = $blocks }
     $next.BlockIds = $ids
     $next.Events = @($State.Events) + $events
-    Save-PlannerStore $Root $next
+    Save-PlannerStore $Root $next $originalState.SchemaVersion
     $next
 }
 
 function Receive-PlannerBlock {
     param([string]$Root, [hashtable]$State, [DateTimeOffset]$Now)
-    $result = @{ State = $State; Imported = 0; Rejected = 0; Error = $false }
+    $result = @{ State = $State; Imported = 0; ImportedDates = @(); Rejected = 0; Rejection = ''; Error = $false }
     $inbox = Join-Path $Root 'block-inbox'
     if (-not [IO.Directory]::Exists($inbox) -or $State.ActiveDate -cne (Get-PlannerDateKey $Now)) { return $result }
-    foreach ($file in (Get-ChildItem -LiteralPath $inbox -File -Filter '*.json' | Sort-Object LastWriteTimeUtc, Name | Select-Object -First 10)) {
+    $pending = Get-ChildItem -LiteralPath $inbox -File | Where-Object { $_.Extension -in @('.json', '.dated') }
+    foreach ($file in ($pending | Sort-Object LastWriteTimeUtc, Name | Select-Object -First 10)) {
         try {
             try {
-                $block = Read-PlannerBlockRequest $file.FullName
+                $block = Read-PlannerBlockRequest $file.FullName -FromInbox
                 if ($file.BaseName -cne ('block-' + $block.Id)) { throw 'Request filename does not match its ID.' }
+                if (($file.Extension -eq '.dated') -ne [bool]$block.PSObject.Properties['PlanDate']) {
+                    throw 'Dated import file does not match its contents.'
+                }
+                $date = Resolve-PlannerBlockTarget $block $Now
             } catch {
+                $result.Rejection = $_.Exception.Message
                 [IO.File]::Move($file.FullName, ($file.FullName + '.' + [guid]::NewGuid().ToString('N') + '.rejected'))
                 $result.Rejected++
                 continue
             }
-            $next = Set-PlannerBlock -Root $Root -State $result.State -Date $State.ActiveDate -Now $Now -Action create -Request $block
-            if (-not [object]::ReferenceEquals($result.State, $next)) { $result.State = $next; $result.Imported++ }
+            $next = Set-PlannerBlock -Root $Root -State $result.State -Date $date -Now $Now -Action create -Request $block
+            if (-not [object]::ReferenceEquals($result.State, $next)) {
+                $result.State = $next
+                $result.Imported++
+                $result.ImportedDates += $date
+            }
             [IO.File]::Delete($file.FullName)
         } catch {
             $result.Error = $true

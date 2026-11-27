@@ -28,7 +28,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts\Add-PlannerBlock.ps1') -Destination $testScripts
     & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -STA -ExecutionPolicy Bypass -File $isolatedApp -Verify
     if ($LASTEXITCODE -ne 0) { throw "Planner verification exited with $LASTEXITCODE" }
-    'PASS: PowerShell syntax, personal-data boundary, isolated WPF behavior verification'
+    'PASS: PowerShell syntax, personal-data boundary, isolated WPF behavior and dated import verification'
 } finally {
     $resolved = [IO.Path]::GetFullPath($testDirectory)
     if (-not $resolved.StartsWith($tempBase,[StringComparison]::OrdinalIgnoreCase) -or (Split-Path $resolved -Leaf) -notlike 'lofi-planner-check-*') { throw 'Refusing cleanup outside the test directory' }

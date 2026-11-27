@@ -833,12 +833,16 @@ function Update-PlannerInbox {
     catch { $SaveStatus.Text = 'Не вдалося відкрити чергу імпорту блоків.'; return }
     $script:planner = $result.State
     if ($result.Imported) {
-        if ($script:currentView -eq 'today') { Render-Day $script:planner.Days[$script:planner.ActiveDate] }
+        if ($script:currentView -eq 'today' -and $result.ImportedDates -contains $script:planner.ActiveDate) { Render-Day $script:planner.Days[$script:planner.ActiveDate] }
+        elseif ($script:currentView -eq 'future' -and $result.ImportedDates -contains $script:futureDate) {
+            Render-Day $script:planner.Days[$script:futureDate]
+            $DayLabel.Text = 'Заплановано'
+        }
         elseif ($script:currentView -eq 'calendar') { Render-Calendar }
-        elseif ($script:currentView -eq 'editor' -and $script:editorDate -ceq $script:planner.ActiveDate) { Update-Progress $script:planner.Days[$script:planner.ActiveDate] }
+        elseif ($script:currentView -eq 'editor' -and $result.ImportedDates -contains $script:editorDate) { Update-Progress $script:planner.Days[$script:editorDate] }
         $SaveStatus.Text = "Імпортовано блоків: $($result.Imported)"
     }
-    if ($result.Rejected) { $SaveStatus.Text = 'Некоректний файл блоку позначено як відхилений.' }
+    if ($result.Rejected) { $SaveStatus.Text = "Імпорт відхилено: $($result.Rejection)" }
     if ($result.Error) { $SaveStatus.Text = 'Імпорт блоків буде повторено. Перевір доступ до папки даних.' }
 }
 function New-PlannerDayTimer([TimeSpan]$interval) {
@@ -1590,6 +1594,84 @@ if ($Verify) {
         throw 'Planned task activity lost or duplicated its history.'
     }
 
+    # Isolate the dated CLI cases from the earlier simulated clock and store.
+    $datedRoot = Join-Path $PSScriptRoot 'verify-dated-import'
+    $datedSource = Join-Path $datedRoot 'src'
+    $datedScripts = Join-Path $datedRoot 'scripts'
+    [void][IO.Directory]::CreateDirectory($datedSource)
+    [void][IO.Directory]::CreateDirectory($datedScripts)
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PlannerStore.psm1') -Destination $datedSource
+    Copy-Item -LiteralPath $importer -Destination $datedScripts
+    $datedImporter = Join-Path $datedScripts 'Add-PlannerBlock.ps1'
+    $datedFixture = Join-Path $datedRoot 'block.json'
+    $dataRoot = Join-Path $datedSource 'planner-data'
+    $script:testNow = [DateTimeOffset]::Now
+    $script:planner = Open-PlannerStore -Root $dataRoot -Now $script:testNow
+    $datedToday = $script:planner.ActiveDate
+    $datedFuture = Get-PlannerDateKey ($script:testNow.AddDays(1))
+    $datedOther = Get-PlannerDateKey ($script:testNow.AddDays(2))
+    $datedPast = Get-PlannerDateKey ($script:testNow.AddDays(-1))
+    function Submit-VerifyDatedBlock([string]$targetDate, [string]$errorPattern) {
+        $outputPath = Join-Path $datedRoot 'submit.out'
+        $errorPath = Join-Path $datedRoot 'submit.err'
+        $argsForImport = '-NoProfile -ExecutionPolicy Bypass -File "' + $datedImporter + '" -File "' + $datedFixture + '" -Date "' + $targetDate + '"'
+        $submission = Start-Process -FilePath $psExe -ArgumentList $argsForImport -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput $outputPath -RedirectStandardError $errorPath
+        $errorText = Get-Content -LiteralPath $errorPath -Raw
+        if ($errorPattern) {
+            if ($submission.ExitCode -eq 0 -or $errorText -notmatch $errorPattern) { throw "Unexpected result for $targetDate." }
+        } elseif ($submission.ExitCode -ne 0 -or (Get-Content -LiteralPath $outputPath -Raw) -notmatch 'Queued|already queued') {
+            throw "Dated import submission failed: $errorText"
+        }
+    }
+    Write-PlannerText $datedFixture '{"Id":"dated-today","Title":"Блок на сьогодні","Subtasks":[{"Text":"Готово","IsCompleted":true}]}'
+    Submit-VerifyDatedBlock $datedPast 'in the past'
+    Submit-VerifyDatedBlock '2026-02-30' 'YYYY-MM-DD'
+    Submit-VerifyDatedBlock $datedFuture 'Future subtasks'
+    if ((Test-Path -LiteralPath (Join-Path $dataRoot 'block-inbox'))) { throw 'Invalid date or completion flag queued a request.' }
+    Submit-VerifyDatedBlock $datedToday
+    $datedInbox = Join-Path $dataRoot 'block-inbox'
+    if (@(Get-ChildItem -LiteralPath $datedInbox -File -Filter '*.json').Count -ne 0 -or
+        -not (Test-Path -LiteralPath (Join-Path $datedInbox 'block-dated-today.dated'))) { throw 'An older planner could consume a dated request.' }
+    Show-PlannerView 'today'
+    Update-PlannerInbox
+    if ($BlockList.Children.Count -ne 1 -or -not $script:planner.Days[$datedToday].Blocks[0].Subtasks[0].IsCompleted) {
+        throw 'Explicit today did not update the open day.'
+    }
+
+    Write-PlannerText $datedFixture '{"Id":"dated-future","Title":"Майбутній блок","Subtasks":[{"Text":"Один"},{"Text":"Два"},{"Text":"Три"}]}'
+    Submit-VerifyDatedBlock $datedFuture
+    Submit-VerifyDatedBlock $datedOther
+    $datedStatePath = Join-Path $dataRoot 'state.json'
+    $datedLock = [IO.File]::Open($datedStatePath, 'Open', 'Read', 'Read')
+    try {
+        Update-PlannerInbox
+        if ($script:planner.Days.ContainsKey($datedFuture) -or $script:planner.Days.ContainsKey($datedOther)) { throw 'Failed import created an empty future day.' }
+    } finally { $datedLock.Dispose() }
+    Show-PlannerView 'calendar'
+    Update-PlannerInbox
+    $afterImport = Open-PlannerStore -Root $dataRoot -Now $script:testNow
+    if ($FutureCalendarCards.Children.Count -ne 1 -or $FutureCalendarCards.Children[0].Tag -ne $datedFuture -or
+        $afterImport.Days[$datedFuture].Blocks[0].Subtasks.Count -ne 3 -or $afterImport.ActiveDate -ne $datedToday -or
+        $afterImport.SchemaVersion -ne 3 -or $afterImport.Days.ContainsKey($datedOther)) { throw 'Dated import did not create the right future plan.' }
+
+    Submit-VerifyDatedBlock $datedOther
+    Update-PlannerInbox
+    if ($script:planner.Days.ContainsKey($datedOther) -or
+        @($script:planner.Events | Where-Object BlockId -EQ 'dated-future').Count -ne 3) { throw 'Duplicate ID modified plans or history.' }
+    $FutureCalendarCards.Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    Write-PlannerText $datedFixture '{"Id":"dated-append","Title":"Додано до відкритого плану","Subtasks":[]}'
+    Submit-VerifyDatedBlock $datedFuture
+    Update-PlannerInbox
+    if ($script:currentView -ne 'future' -or $BlockList.Children.Count -ne 2) { throw 'Existing future plan did not refresh live.' }
+
+    Write-PlannerText $datedFixture '{"Id":"dated-expired","Title":"Запит прострочено","Subtasks":[]}'
+    Submit-VerifyDatedBlock $datedToday
+    $script:testNow = $script:testNow.AddDays(1)
+    Update-PlannerInbox
+    if ($script:planner.BlockIds -contains 'dated-expired' -or $SaveStatus.Text -notmatch 'in the past' -or
+        -not (Get-ChildItem -LiteralPath (Join-Path $dataRoot 'block-inbox') -Filter 'block-dated-expired*.rejected') -or
+        $script:planner.Days[$datedFuture].Blocks.Count -ne 2) { throw 'Elapsed dated request was moved instead of rejected.' }
+
     $window.Close()
     'PASS: repeatable WPF task lifecycle, notes, atomic save failure, legacy migration, protected corrupt data, window appearance and position'
     'PASS: WPF timer midnight transition, missed days, draft preservation, read-only calendar, hover metadata and completed total'
@@ -1599,6 +1681,7 @@ if ($Verify) {
     'PASS: companion script, live inbox, failed write retry, duplicate IDs, invalid input and queued import on startup'
     'PASS: visible add action at minimum size, calendar-to-current-day editor, full-width footer and pinned window preference'
     'PASS: future date picker, one saved plan per date, locked completion before the day, daily activation and accurate archive after missed days'
+    'PASS: dated CLI import for today and future, expired requests, failed-write recovery, duplicate ID and live future plan refresh'
     return
 }
 $dayTimer = New-PlannerDayTimer ([TimeSpan]::FromSeconds(1))
