@@ -58,20 +58,75 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
   <SolidColorBrush x:Key="Canvas" Color="#1D1B25"/><SolidColorBrush x:Key="Ink" Color="#F6F3FA"/>
   <SolidColorBrush x:Key="Muted" Color="#ABA5BA"/><SolidColorBrush x:Key="Line" Color="#46404F"/>
   <SolidColorBrush x:Key="Soft" Color="#292532"/>
+  <SolidColorBrush x:Key="UtilitySurface" Color="#24212D"/>
+  <SolidColorBrush x:Key="OnAccent" Color="#141016"/>
+  <!-- Lucide 0.468.0 paths, converted to WPF. See THIRD_PARTY_NOTICES.md. -->
+  <StreamGeometry x:Key="IconSettings">M 12.22 2 h -.44 a 2 2 0 0 0 -2 2 v .18 a 2 2 0 0 1 -1 1.73 l -.43 .25 a 2 2 0 0 1 -2 0 l -.15 -.08 a 2 2 0 0 0 -2.73 .73 l -.22 .38 a 2 2 0 0 0 .73 2.73 l .15 .1 a 2 2 0 0 1 1 1.72 v .51 a 2 2 0 0 1 -1 1.74 l -.15 .09 a 2 2 0 0 0 -.73 2.73 l .22 .38 a 2 2 0 0 0 2.73 .73 l .15 -.08 a 2 2 0 0 1 2 0 l .43 .25 a 2 2 0 0 1 1 1.73 V 20 a 2 2 0 0 0 2 2 h .44 a 2 2 0 0 0 2 -2 v -.18 a 2 2 0 0 1 1 -1.73 l .43 -.25 a 2 2 0 0 1 2 0 l .15 .08 a 2 2 0 0 0 2.73 -.73 l .22 -.39 a 2 2 0 0 0 -.73 -2.73 l -.15 -.08 a 2 2 0 0 1 -1 -1.74 v -.5 a 2 2 0 0 1 1 -1.74 l .15 -.09 a 2 2 0 0 0 .73 -2.73 l -.22 -.38 a 2 2 0 0 0 -2.73 -.73 l -.15 .08 a 2 2 0 0 1 -2 0 l -.43 -.25 a 2 2 0 0 1 -1 -1.73 V 4 a 2 2 0 0 0 -2 -2 z M 9 12 A 3 3 0 1 1 15 12 A 3 3 0 1 1 9 12 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconPin">M 12 17 v 5 M 9 10.76 a 2 2 0 0 1 -1.11 1.79 l -1.78 .9 A 2 2 0 0 0 5 15.24 V 16 a 1 1 0 0 0 1 1 h 12 a 1 1 0 0 0 1 -1 v -.76 a 2 2 0 0 0 -1.11 -1.79 l -1.78 -.9 A 2 2 0 0 1 15 10.76 V 7 a 1 1 0 0 1 1 -1 2 2 0 0 0 0 -4 H 8 a 2 2 0 0 0 0 4 1 1 0 0 1 1 1 z</StreamGeometry>
+  <StreamGeometry x:Key="IconPinOff">M 12 17 v 5 M 15 9.34 V 7 a 1 1 0 0 1 1 -1 2 2 0 0 0 0 -4 H 7.89 M 2 2 l 20 20 M 9 9 v 1.76 a 2 2 0 0 1 -1.11 1.79 l -1.78 .9 A 2 2 0 0 0 5 15.24 V 16 a 1 1 0 0 0 1 1 h 11</StreamGeometry>
+  <StreamGeometry x:Key="IconCalendarDays">M 8 2 v 4 M 16 2 v 4 M 5 4 H 19 A 2 2 0 0 1 21 6 V 20 A 2 2 0 0 1 19 22 H 5 A 2 2 0 0 1 3 20 V 6 A 2 2 0 0 1 5 4 Z M 3 10 h 18 M 8 14 h .01 M 12 14 h .01 M 16 14 h .01 M 8 18 h .01 M 12 18 h .01 M 16 18 h .01</StreamGeometry>
+  <StreamGeometry x:Key="IconSun">M 8 12 A 4 4 0 1 1 16 12 A 4 4 0 1 1 8 12 Z M 12 2 v 2 M 12 20 v 2 M 4.93 4.93 l 1.41 1.41 M 17.66 17.66 l 1.41 1.41 M 2 12 h 2 M 20 12 h 2 M 6.34 17.66 l -1.41 1.41 M 19.07 4.93 l -1.41 1.41</StreamGeometry>
+  <StreamGeometry x:Key="IconMoon">M 12 3 a 6 6 0 0 0 9 9 9 9 0 1 1 -9 -9 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconDownload">M 21 15 v 4 a 2 2 0 0 1 -2 2 H 5 a 2 2 0 0 1 -2 -2 v -4 M 7 10 L 12 15 17 10 M 12 15 L 12 3</StreamGeometry>
+  <StreamGeometry x:Key="IconPlus">M 5 12 h 14 M 12 5 v 14</StreamGeometry>
+  <StreamGeometry x:Key="IconMinus">M 5 12 h 14</StreamGeometry>
+  <StreamGeometry x:Key="IconX">M 18 6 6 18 M 6 6 l 12 12</StreamGeometry>
+  <StreamGeometry x:Key="IconArrowLeft">M 12 19 l -7 -7 7 -7 M 19 12 H 5</StreamGeometry>
+  <StreamGeometry x:Key="IconTrash2">M 3 6 h 18 M 19 6 v 14 c 0 1 -1 2 -2 2 H 7 c -1 0 -2 -1 -2 -2 V 6 M 8 6 V 4 c 0 -1 1 -2 2 -2 h 4 c 1 0 2 1 2 2 v 2 M 10 11 L 10 17 M 14 11 L 14 17</StreamGeometry>
+  <StreamGeometry x:Key="IconChevronDown">M 6 9 l 6 6 6 -6</StreamGeometry>
+  <StreamGeometry x:Key="IconChevronRight">M 9 18 l 6 -6 -6 -6</StreamGeometry>
+  <StreamGeometry x:Key="IconCheck">M 20 6 9 17 l -5 -5</StreamGeometry>
+  <DataTemplate x:Key="IconGlyph">
+   <Viewbox Width="17" Height="17" Focusable="False" IsHitTestVisible="False">
+    <Canvas Width="24" Height="24">
+     <Path Data="{Binding}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ButtonBase}}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+    </Canvas>
+   </Viewbox>
+  </DataTemplate>
+  <ControlTemplate x:Key="ButtonChrome" TargetType="ButtonBase">
+   <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9">
+    <Grid>
+     <Border x:Name="Feedback" Background="{TemplateBinding Foreground}" Opacity="0" CornerRadius="8" IsHitTestVisible="False"/>
+     <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+    </Grid>
+   </Border>
+   <ControlTemplate.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Feedback" Property="Opacity" Value="0.10"/></Trigger>
+    <Trigger Property="IsPressed" Value="True"><Setter TargetName="Feedback" Property="Opacity" Value="0.18"/></Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="B" Property="BorderThickness" Value="1"/></Trigger>
+    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.55"/></Trigger>
+   </ControlTemplate.Triggers>
+  </ControlTemplate>
   <Style TargetType="Button">
-   <Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="Background" Value="Transparent"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="Padding" Value="9,6"/>
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="9,6"/>
    <Setter Property="HorizontalContentAlignment" Value="Center"/>
    <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="14"/>
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-    <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
-     <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
-    </Border>
-    <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource Soft}"/></Trigger>
-     <Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.65"/></Trigger>
-     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
-    </ControlTemplate.Triggers>
-   </ControlTemplate></Setter.Value></Setter>
+   <Setter Property="Template" Value="{StaticResource ButtonChrome}"/>
+  </Style>
+  <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Width" Value="33"/><Setter Property="Height" Value="33"/><Setter Property="Padding" Value="0"/>
+   <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="ContentTemplate" Value="{StaticResource IconGlyph}"/>
+  </Style>
+  <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/><Setter Property="Background" Value="{DynamicResource Accent}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource OnAccent}"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Padding" Value="11,6"/>
+  </Style>
+  <Style x:Key="PinButton" TargetType="ToggleButton">
+   <Setter Property="Width" Value="33"/><Setter Property="Height" Value="33"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="HorizontalContentAlignment" Value="Center"/>
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Content" Value="{StaticResource IconPinOff}"/><Setter Property="ContentTemplate" Value="{StaticResource IconGlyph}"/>
+   <Setter Property="ToolTip" Value="Закріпити поверх інших вікон"/><Setter Property="Template" Value="{StaticResource ButtonChrome}"/>
+   <Style.Triggers>
+    <Trigger Property="IsChecked" Value="True">
+     <Setter Property="Content" Value="{StaticResource IconPin}"/><Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+     <Setter Property="Background" Value="{DynamicResource Accent}"/><Setter Property="BorderBrush" Value="{DynamicResource OnAccent}"/>
+     <Setter Property="ToolTip" Value="Вимкнути режим поверх інших вікон"/>
+    </Trigger>
+   </Style.Triggers>
   </Style>
   <Style TargetType="CheckBox">
    <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="FontSize" Value="14"/>
@@ -80,7 +135,7 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
      <Border x:Name="Box" Width="17" Height="17" CornerRadius="4" BorderThickness="1.5" BorderBrush="{DynamicResource Line}" Background="Transparent" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0">
-      <Path x:Name="Mark" Data="M 1,5 L 4,8 L 10,1" Stroke="{DynamicResource Tick}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="11" Height="9" Stretch="Uniform" Visibility="Collapsed"/>
+      <Path x:Name="Mark" Data="{StaticResource IconCheck}" Stroke="{DynamicResource Tick}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="11" Height="9" Stretch="Uniform" Visibility="Collapsed"/>
      </Border>
      <ContentPresenter x:Name="Words" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
     </Grid>
@@ -91,40 +146,95 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <ControlTemplate x:Key="ScrollbarPage" TargetType="RepeatButton">
+   <Border Background="Transparent"/>
+  </ControlTemplate>
+  <ControlTemplate x:Key="ThinVerticalScrollbar" TargetType="ScrollBar">
+   <Grid Background="Transparent">
+    <Border Width="2" Margin="0,1" Background="{DynamicResource Line}" CornerRadius="1" Opacity="0.55" IsHitTestVisible="False"/>
+    <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True"
+     Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+     Value="{TemplateBinding Value}" ViewportSize="{TemplateBinding ViewportSize}">
+     <Track.DecreaseRepeatButton>
+      <RepeatButton Focusable="False" Command="{x:Static ScrollBar.PageUpCommand}" Template="{StaticResource ScrollbarPage}"/>
+     </Track.DecreaseRepeatButton>
+     <Track.Thumb>
+      <Thumb MinHeight="18" Focusable="False">
+       <Thumb.Template>
+        <ControlTemplate TargetType="Thumb">
+         <Border Background="Transparent">
+          <Border x:Name="Handle" Margin="1,1" Background="{DynamicResource Canvas}"
+           BorderBrush="{DynamicResource Muted}" BorderThickness="1" CornerRadius="3"/>
+         </Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Handle" Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger>
+          <Trigger Property="IsDragging" Value="True"><Setter TargetName="Handle" Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate>
+       </Thumb.Template>
+      </Thumb>
+     </Track.Thumb>
+     <Track.IncreaseRepeatButton>
+      <RepeatButton Focusable="False" Command="{x:Static ScrollBar.PageDownCommand}" Template="{StaticResource ScrollbarPage}"/>
+     </Track.IncreaseRepeatButton>
+    </Track>
+   </Grid>
+  </ControlTemplate>
+  <Style TargetType="ScrollBar">
+   <Style.Triggers>
+    <Trigger Property="Orientation" Value="Vertical">
+     <Setter Property="MinWidth" Value="0"/>
+     <Setter Property="Width" Value="9"/>
+     <Setter Property="Template" Value="{StaticResource ThinVerticalScrollbar}"/>
+    </Trigger>
+   </Style.Triggers>
+  </Style>
  </Window.Resources>
  <Grid x:Name="Root" Margin="5">
   <Border x:Name="Glass" CornerRadius="22" BorderThickness="1" Padding="3">
    <Border.Effect><DropShadowEffect Color="#EC4899" BlurRadius="10" ShadowDepth="0" Opacity="0.10"/></Border.Effect>
    <Border x:Name="Paper" CornerRadius="18" Background="{DynamicResource Canvas}">
     <Grid>
-     <Grid x:Name="BackgroundLayer" IsHitTestVisible="False" Visibility="Collapsed" ClipToBounds="True">
+     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <Grid x:Name="BackgroundLayer" Grid.RowSpan="2" IsHitTestVisible="False" Visibility="Collapsed" ClipToBounds="True">
       <Image x:Name="BackgroundPhoto" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
       <Border Background="{DynamicResource Canvas}" Opacity="0.76"/>
      </Grid>
-    <Grid Margin="20,15,20,14">
+    <Grid Margin="18,15,18,9">
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <Grid x:Name="DragHeader" Background="Transparent" Margin="0,0,0,13">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <Grid x:Name="DragHeader" Background="Transparent" Margin="0,0,0,12">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <Grid Background="Transparent" ToolTip="Потягни за заголовок, щоб перемістити вікно">
        <Thumb x:Name="MoveHandle" Cursor="SizeAll"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent"/></ControlTemplate></Thumb.Template></Thumb>
-       <StackPanel VerticalAlignment="Center" IsHitTestVisible="False"><TextBlock Text="МІЙ ПЛАН" Foreground="{DynamicResource Accent}" FontSize="10" FontWeight="Bold"/><TextBlock x:Name="DayLabel" Text="Сьогодні" Foreground="{DynamicResource Ink}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/></StackPanel>
+       <StackPanel VerticalAlignment="Center" IsHitTestVisible="False" Margin="0,0,4,0"><TextBlock Text="МІЙ ПЛАН" Foreground="{DynamicResource Muted}" FontSize="10" FontWeight="SemiBold"/><TextBlock x:Name="DayLabel" Text="Сьогодні" Foreground="{DynamicResource Ink}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/></StackPanel>
       </Grid>
-      <Button x:Name="CalendarButton" Grid.Column="1" Width="32" Height="31" Padding="0" ToolTip="Календар" AutomationProperties.Name="Календар" Margin="3,0">
-       <Path Data="M 3,4 H 15 V 15 H 3 Z M 3,8 H 15 M 6,2 V 6 M 12,2 V 6 M 6,11 H 8 M 10,11 H 12" Stroke="{DynamicResource Accent}" StrokeThickness="1.4" Stretch="Uniform" Width="14" Height="16"/>
-      </Button>
-      <Button x:Name="ThemeButton" Grid.Column="2" Content="☀" Width="32" Height="31" Padding="0" ToolTip="Світла / темна тема" Margin="3,0"/>
-      <Button x:Name="SettingsButton" Grid.Column="3" Content="⚙" Width="32" Height="31" Padding="0" ToolTip="Налаштування" Margin="3,0"/>
-      <Button x:Name="MinimizeButton" Grid.Column="4" Content="−" Width="25" Height="31" Padding="0" BorderThickness="0" ToolTip="Згорнути" Margin="3,0"/>
-      <Button x:Name="CloseButton" Grid.Column="5" Content="×" Width="25" Height="31" Padding="0" BorderThickness="0" ToolTip="Закрити"/>
+      <Button x:Name="CalendarButton" Grid.Column="1" Style="{StaticResource IconButton}" Content="{StaticResource IconCalendarDays}" ToolTip="Календар" AutomationProperties.Name="Календар"/>
+      <Button x:Name="ThemeButton" Grid.Column="2" Style="{StaticResource IconButton}" Content="{StaticResource IconSun}" ToolTip="Світла / темна тема" AutomationProperties.Name="Перемкнути тему"/>
+      <Button x:Name="MinimizeButton" Grid.Column="3" Style="{StaticResource IconButton}" Content="{StaticResource IconMinus}" Width="27" ToolTip="Згорнути" AutomationProperties.Name="Згорнути вікно"/>
+      <Button x:Name="CloseButton" Grid.Column="4" Style="{StaticResource IconButton}" Content="{StaticResource IconX}" Width="27" ToolTip="Закрити" AutomationProperties.Name="Закрити вікно"/>
      </Grid>
      <Grid x:Name="DayToolbar" Grid.Row="1" Margin="0,0,0,8">
       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <TextBlock x:Name="DateLabel" Text="Сьогодні" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"/>
-      <TextBlock x:Name="TaskCount" Grid.Column="1" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-      <Button x:Name="AddButton" Grid.Column="2" Content="+" Width="29" Height="27" Padding="0" FontSize="20" ToolTip="Додати задачу або нотатку" AutomationProperties.Name="Додати задачу або нотатку"/>
-      <Button x:Name="BackToCalendar" Grid.Column="2" Content="←" Width="29" Height="27" Padding="0" ToolTip="До календаря" AutomationProperties.Name="До календаря" Visibility="Collapsed"/>
+      <TextBlock x:Name="DateLabel" Text="Сьогодні" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,5,0"/>
+      <Button x:Name="TodayButton" HorizontalAlignment="Left" Visibility="Collapsed" Padding="8,5" AutomationProperties.Name="До сьогоднішнього планера">
+       <StackPanel Orientation="Horizontal">
+        <ContentControl Content="{StaticResource IconArrowLeft}" ContentTemplate="{StaticResource IconGlyph}" Margin="0,0,4,0" Focusable="False"/>
+        <TextBlock Text="Сьогодні" VerticalAlignment="Center" FontSize="12"/>
+       </StackPanel>
+      </Button>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,6,0" VerticalAlignment="Center">
+       <TextBlock x:Name="TaskCount" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+       <Button x:Name="BackToCalendar" Style="{StaticResource IconButton}" Content="{StaticResource IconArrowLeft}" ToolTip="До календаря" AutomationProperties.Name="До календаря" Visibility="Collapsed"/>
+       <Button x:Name="JournalButton" Style="{StaticResource IconButton}" Content="{StaticResource IconDownload}" ToolTip="Завантажити історію задач (JSONL)" AutomationProperties.Name="Завантажити історію задач" Visibility="Collapsed"/>
+      </StackPanel>
+      <Button x:Name="AddButton" Grid.Column="2" Style="{StaticResource PrimaryButton}" MinHeight="34" ToolTip="Додати до сьогоднішнього планера" AutomationProperties.Name="Додати задачу, нотатку або блок">
+       <StackPanel Orientation="Horizontal">
+        <ContentControl Content="{StaticResource IconPlus}" ContentTemplate="{StaticResource IconGlyph}" Margin="0,0,6,0" Focusable="False"/>
+        <TextBlock Text="Додати" VerticalAlignment="Center"/>
+       </StackPanel>
+      </Button>
       <Popup x:Name="AddMenu" PlacementTarget="{Binding ElementName=AddButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
-       <Border Background="{DynamicResource Canvas}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="5">
+       <Border Background="{DynamicResource UtilitySurface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="6" MinWidth="108">
         <StackPanel><Button x:Name="AddTaskType" Content="Задача" Margin="0,0,0,3"/><Button x:Name="AddNoteType" Content="Нотатка" Margin="0,0,0,3"/><Button x:Name="AddBlockType" Content="Блок"/></StackPanel>
        </Border>
       </Popup>
@@ -140,23 +250,42 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
        </StackPanel>
       </StackPanel>
      </ScrollViewer>
-     <Grid x:Name="CalendarPanel" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed">
-      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-      <DockPanel Margin="0,0,0,10" LastChildFill="False">
-       <Button x:Name="JournalButton" DockPanel.Dock="Right" Width="33" Height="31" Padding="0" ToolTip="Завантажити історію задач (JSONL)" AutomationProperties.Name="Завантажити історію задач">
-        <Path Data="M 8,2 V 10 M 5,7 L 8,10 L 11,7 M 3,10 V 14 H 13 V 10" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Width="15" Height="17" Stretch="Uniform"/>
-       </Button>
-       <Button x:Name="TodayButton" Content="← Сьогодні" DockPanel.Dock="Left"/>
+     <Grid x:Name="CalendarPanel" Grid.Row="2" Visibility="Collapsed">
+      <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Top" Text="Минулі дні" Foreground="{DynamicResource Ink}" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
+       <ScrollViewer x:Name="CalendarScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,3,0">
+        <StackPanel>
+         <TextBlock x:Name="EmptyCalendar" Text="Архів поки порожній." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+         <UniformGrid x:Name="CalendarCards" Columns="2"/>
+        </StackPanel>
+       </ScrollViewer>
       </DockPanel>
-      <ScrollViewer x:Name="CalendarScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,7,0">
-       <StackPanel>
-        <TextBlock x:Name="EmptyCalendar" Text="Тут з’являться планери минулих днів." Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="Wrap" Margin="0,10"/>
-        <UniformGrid x:Name="CalendarCards" Columns="2"/>
-       </StackPanel>
-      </ScrollViewer>
-      <TextBlock x:Name="CalendarTotal" Grid.Row="2" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" Margin="0,12,0,0" TextWrapping="Wrap"/>
+      <Border Grid.Row="1" Height="1" Margin="0,6" Background="{DynamicResource Line}"/>
+      <DockPanel Grid.Row="2">
+       <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBlock Text="Майбутні дні" Foreground="{DynamicResource Ink}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <Button x:Name="PlanButton" Grid.Column="1" Content="Plan" Padding="9,3" FontSize="12" AutomationProperties.Name="Plan — запланувати майбутній день"/>
+        <Popup x:Name="PlanDateMenu" PlacementTarget="{Binding ElementName=PlanButton}" Placement="Left" StaysOpen="False" AllowsTransparency="True">
+         <Border Background="{DynamicResource UtilitySurface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="8">
+          <StackPanel>
+           <Calendar x:Name="PlanDateCalendar" Language="uk-UA" SelectionMode="SingleDate"/>
+           <Button x:Name="OpenPlannedDay" Content="Відкрити план" Style="{StaticResource PrimaryButton}" Margin="0,6,0,0"/>
+          </StackPanel>
+         </Border>
+        </Popup>
+       </Grid>
+       <ScrollViewer x:Name="FutureCalendarScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,3,0">
+        <StackPanel>
+         <TextBlock x:Name="EmptyFutureCalendar" Text="Планів наперед ще немає." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+         <UniformGrid x:Name="FutureCalendarCards" Columns="2"/>
+        </StackPanel>
+       </ScrollViewer>
+      </DockPanel>
+      <TextBlock x:Name="CalendarTotal" Grid.Row="3" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" Margin="0,7,0,0" TextWrapping="Wrap"/>
      </Grid>
-     <Border x:Name="SettingsPanel" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed">
+     <Border x:Name="SettingsPanel" Grid.Row="2" Visibility="Collapsed">
       <Grid>
        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
       <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0"><StackPanel>
@@ -190,19 +319,23 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
        <TextBlock x:Name="NoteError" Grid.Row="2" Foreground="{DynamicResource Accent}" FontSize="11" TextWrapping="Wrap" Margin="0,7,0,7"/>
        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
         <Button x:Name="NoteCancel" Content="Скасувати" Margin="0,0,8,0"/>
-        <Button x:Name="NoteSave" Content="Додати"/>
+        <Button x:Name="NoteSave" Style="{StaticResource PrimaryButton}" Content="Зберегти"/>
        </StackPanel>
       </Grid>
      </Border>
-     <StackPanel Grid.Row="3" Margin="0,11,0,0">
-      <StackPanel x:Name="ProgressPanel">
-      <Grid><TextBlock x:Name="Progress" Foreground="{DynamicResource Muted}" FontSize="11"/><TextBlock Text="↘ потягни за край" Foreground="{DynamicResource Muted}" FontSize="10" HorizontalAlignment="Right"/></Grid>
-      <ProgressBar x:Name="ProgressBar" Height="3" Foreground="{DynamicResource Accent}" Background="{DynamicResource Soft}" BorderThickness="0" Margin="0,7,0,6"/>
-      </StackPanel>
-      <CheckBox x:Name="KeepOnTop" FontSize="11" Margin="0,3,0,3"><TextBlock Text="Поверх інших вікон"/></CheckBox>
-      <TextBlock x:Name="SaveStatus" Text="Зміни зберігаються автоматично" Foreground="{DynamicResource Muted}" FontSize="9" TextWrapping="Wrap"/>
+     <StackPanel x:Name="ProgressPanel" Grid.Row="3" Margin="0,10,0,0">
+      <TextBlock x:Name="Progress" Foreground="{DynamicResource Muted}" FontSize="11"/>
+      <ProgressBar x:Name="ProgressBar" Height="3" Foreground="{DynamicResource Accent}" Background="{DynamicResource Soft}" BorderThickness="0" Margin="0,5,0,0"/>
      </StackPanel>
     </Grid>
+    <Border x:Name="UtilityBar" Grid.Row="1" CornerRadius="0,0,18,18" Background="{DynamicResource UtilitySurface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="17,5,18,6">
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <TextBlock x:Name="SaveStatus" Text="Зміни зберігаються автоматично" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <ToggleButton x:Name="KeepOnTop" Grid.Column="1" Style="{StaticResource PinButton}" AutomationProperties.Name="Поверх інших вікон" Margin="0,0,5,0"/>
+      <Button x:Name="SettingsButton" Grid.Column="2" Style="{StaticResource IconButton}" Content="{StaticResource IconSettings}" ToolTip="Налаштування" AutomationProperties.Name="Налаштування"/>
+     </Grid>
+    </Border>
     </Grid>
    </Border>
   </Border>
@@ -218,7 +351,7 @@ $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader
 foreach ($name in @('Glass','Paper','ThemeButton','SettingsButton','MinimizeButton','CloseButton','DragHeader','MoveHandle','TaskScale','Tasks','TaskScroll','SettingsPanel','AccentButton','CanvasButton','AccentValue','CanvasValue','RoundedToggle','SettingsDone','Progress','ProgressBar','KeepOnTop','SaveStatus','DateLabel','DayLabel','TaskCount','TaskList','EmptyDay','AddButton','AddMenu','AddTaskType','AddNoteType','NotesSection','NotesList','NoteEditorPanel','EditorTitle','NoteInput','NoteError','NoteCancel','NoteSave')) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
-foreach ($name in @('DayToolbar','ProgressPanel','CalendarButton','BackToCalendar','CalendarPanel','TodayButton','JournalButton','CalendarScroll','EmptyCalendar','CalendarCards','CalendarTotal')) {
+foreach ($name in @('DayToolbar','ProgressPanel','CalendarButton','BackToCalendar','CalendarPanel','TodayButton','JournalButton','CalendarScroll','EmptyCalendar','CalendarCards','CalendarTotal','PlanButton','PlanDateMenu','PlanDateCalendar','OpenPlannedDay','FutureCalendarScroll','EmptyFutureCalendar','FutureCalendarCards')) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
 foreach ($name in @('BackgroundLayer','BackgroundPhoto','BackgroundChoose','BackgroundRemove','BlurControls','BlurSlider','BlurValue','SettingsScroll')) {
@@ -226,6 +359,7 @@ foreach ($name in @('BackgroundLayer','BackgroundPhoto','BackgroundChoose','Back
 }
 $AddBlockType = $window.FindName('AddBlockType')
 $BlockList = $window.FindName('BlockList')
+$UtilityBar = $window.FindName('UtilityBar')
 $culture=[cultureinfo]::GetCultureInfo('uk-UA')
 $script:editorAction = 'create_note'
 $script:editorBlock = $null
@@ -233,6 +367,7 @@ $script:editorDate = $script:planner.ActiveDate
 $script:currentView = 'today'
 $script:settingsReturn = 'today'
 $script:archiveDate = ''
+$script:futureDate = ''
 $script:clockProblem = ''
 $script:pendingBlur = $null
 $script:loadingBlur = $false
@@ -277,14 +412,24 @@ function Get-DayTasks($day) {
     $day.Tasks
     foreach ($block in $day.Blocks) { $block.Subtasks }
 }
+function New-IconGlyph([string]$name) {
+    $glyph = [Windows.Controls.ContentControl]::new()
+    $glyph.Content = $window.Resources[$name]
+    $glyph.ContentTemplate = $window.Resources['IconGlyph']
+    $glyph.Focusable = $false
+    $glyph.Margin = [Windows.Thickness]::new(0,0,4,0)
+    $glyph
+}
 function New-TaskRow($task, $target, [bool]$editable) {
         $row = [Windows.Controls.DockPanel]::new()
         if ($editable) {
             $delete = [Windows.Controls.Button]::new()
-            $delete.Content = '×'; $delete.Width = 27; $delete.Height = 26
+            $delete.Style = $window.Resources['IconButton']
+            $delete.Content = $window.Resources['IconTrash2']; $delete.Width = 28; $delete.Height = 28
             $delete.Padding = [Windows.Thickness]::new(0); $delete.Margin = [Windows.Thickness]::new(5,0,0,0)
-            $delete.ToolTip = 'Видалити задачу'; $delete.Tag = $target
-            [Windows.Automation.AutomationProperties]::SetName($delete, "Видалити задачу: $($task.Text)")
+            $delete.ToolTip = if ($target.BlockId) { 'Видалити підзадачу' } else { 'Видалити задачу' }
+            $delete.Tag = $target
+            [Windows.Automation.AutomationProperties]::SetName($delete, "$($delete.ToolTip): $($task.Text)")
             [Windows.Controls.DockPanel]::SetDock($delete, 'Right')
             $delete.Add_Click({ param($sender)
                 if ($sender.Tag.BlockId) { Change-BlockRow 'delete_subtask' $sender.Tag }
@@ -298,7 +443,7 @@ function New-TaskRow($task, $target, [bool]$editable) {
         $label.Text = $task.Text; $label.TextWrapping = 'Wrap'
         $box.Content = $label
         [Windows.Automation.AutomationProperties]::SetName($box, $task.Text)
-        if ($editable) {
+        if ($editable -and $target.Date -ceq $script:planner.ActiveDate) {
             $box.Add_Click({ param($sender)
                 if ($sender.Tag.BlockId) {
                     $action = if ($sender.IsChecked) { 'complete' } else { 'uncomplete' }
@@ -308,7 +453,13 @@ function New-TaskRow($task, $target, [bool]$editable) {
                     Change-TaskRow $action $sender.Tag $sender
                 }
             })
-        } else { $box.IsEnabled = $false; $box.IsHitTestVisible = $false; $box.Focusable = $false; $box.IsTabStop = $false }
+        } else {
+            $box.IsEnabled = $false; $box.Focusable = $false; $box.IsTabStop = $false
+            if ($editable) {
+                $box.ToolTip = 'Відмітити виконання можна в запланований день.'
+                [Windows.Controls.ToolTipService]::SetShowOnDisabled($box, $true)
+            }
+        }
         [void]$row.Children.Add($box)
         $row
 }
@@ -325,32 +476,38 @@ function New-BlockCard($block, [string]$dayDate, [bool]$editable) {
     $header = [Windows.Controls.DockPanel]::new()
     $toggle = [Windows.Controls.Button]::new()
     $toggle.HorizontalContentAlignment = 'Stretch'
+    $toggle.BorderThickness = [Windows.Thickness]::new(0)
     $toggle.Padding = [Windows.Thickness]::new(6,4,6,4)
     $toggleText = [Windows.Controls.TextBlock]::new()
     $toggleText.TextWrapping = 'Wrap'
+    $toggleText.FontWeight = 'SemiBold'
     $done = @($block.Subtasks | Where-Object IsCompleted).Count
     $summary = "$($block.Title) · $done/$($block.Subtasks.Count)"
-    $caret = if ($block.IsCollapsed) { '▸' } else { '▾' }
-    $toggleText.Text = "$caret $summary"
+    $glyph = New-IconGlyph $(if ($block.IsCollapsed) { 'IconChevronRight' } else { 'IconChevronDown' })
+    $toggleText.Text = $summary
     $toggleText.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Ink')
-    $toggle.Content = $toggleText
+    $toggleLayout = [Windows.Controls.DockPanel]::new()
+    [void]$toggleLayout.Children.Add($glyph)
+    [void]$toggleLayout.Children.Add($toggleText)
+    $toggle.Content = $toggleLayout
     [Windows.Automation.AutomationProperties]::SetName($toggle, "Розгорнути або згорнути: $summary")
 
     $body = [Windows.Controls.StackPanel]::new()
     $body.Margin = [Windows.Thickness]::new(4,4,0,0)
     $body.Visibility = if ($block.IsCollapsed) { 'Collapsed' } else { 'Visible' }
-    $toggle.Tag = @{ Target = $target; Body = $body; Label = $toggleText; Summary = $summary; Editable = $editable }
+    $toggle.Tag = @{ Target = $target; Body = $body; Glyph = $glyph; Editable = $editable }
     $toggle.Add_Click({ param($sender)
         $view = $sender.Tag
         if ($view.Editable -and -not (Change-BlockRow 'toggle' $view.Target)) { return }
         $opening = $view.Body.Visibility -eq 'Collapsed'
         $view.Body.Visibility = if ($opening) { 'Visible' } else { 'Collapsed' }
-        $arrow = if ($opening) { '▾' } else { '▸' }
-        $view.Label.Text = "$arrow $($view.Summary)"
+        $icon = if ($opening) { 'IconChevronDown' } else { 'IconChevronRight' }
+        $view.Glyph.Content = $window.Resources[$icon]
     })
     if ($editable) {
         $remove = [Windows.Controls.Button]::new()
-        $remove.Content = '×'; $remove.Width = 27
+        $remove.Style = $window.Resources['IconButton']
+        $remove.Content = $window.Resources['IconTrash2']; $remove.Width = 28
         $remove.Padding = [Windows.Thickness]::new(0)
         $remove.Margin = [Windows.Thickness]::new(6,0,0,0)
         $remove.ToolTip = 'Видалити блок'; $remove.Tag = $target
@@ -366,7 +523,14 @@ function New-BlockCard($block, [string]$dayDate, [bool]$editable) {
     }
     if ($editable) {
         $add = [Windows.Controls.Button]::new()
-        $add.Content = '+ Підзадача'; $add.Tag = $target; $add.HorizontalAlignment = 'Left'
+        $addLayout = [Windows.Controls.StackPanel]::new()
+        $addLayout.Orientation = 'Horizontal'
+        [void]$addLayout.Children.Add((New-IconGlyph 'IconPlus'))
+        $addLabel = [Windows.Controls.TextBlock]::new()
+        $addLabel.Text = 'Підзадача'
+        [void]$addLayout.Children.Add($addLabel)
+        $add.Content = $addLayout; $add.Tag = $target; $add.HorizontalAlignment = 'Left'
+        [Windows.Automation.AutomationProperties]::SetName($add, 'Додати підзадачу')
         $add.Margin = [Windows.Thickness]::new(0,4,0,0)
         $add.Add_Click({ param($sender) Show-Editor 'add_subtask' $sender.Tag })
         [void]$body.Children.Add($add)
@@ -395,21 +559,29 @@ function New-CalendarCard($day) {
     $card.Margin = [Windows.Thickness]::new(0,0,6,7)
     $card.SetResourceReference([Windows.Controls.Control]::BackgroundProperty, 'Soft')
     $date = (Convert-PlannerDate $day.Date).ToString('d MMMM yyyy', $culture)
-    $archived = [DateTimeOffset]::Parse($day.ArchivedAt, [cultureinfo]::InvariantCulture)
-    $card.ToolTip = "$date`nАрхівовано: $($archived.ToString('d MMMM yyyy, HH:mm', $culture))"
+    if ($day.ArchivedAt) {
+        $archived = [DateTimeOffset]::Parse($day.ArchivedAt, [cultureinfo]::InvariantCulture)
+        $card.ToolTip = $date + [Environment]::NewLine + "Архівовано: $($archived.ToString('d MMMM yyyy, HH:mm', $culture))"
+    } else { $card.ToolTip = $date + [Environment]::NewLine + 'Запланований день' }
     [Windows.Automation.AutomationProperties]::SetName($card, "Планер за $date")
-    $card.Add_Click({ param($sender) $script:archiveDate = [string]$sender.Tag; Show-PlannerView 'archive' })
+    $card.Add_Click({ param($sender)
+        [void](Sync-ActiveDay)
+        $selected = $script:planner.Days[[string]$sender.Tag]
+        if ($selected.Date -ceq $script:planner.ActiveDate) { Show-PlannerView 'today' }
+        elseif ($selected.ArchivedAt) { $script:archiveDate = $selected.Date; Show-PlannerView 'archive' }
+        else { $script:futureDate = $selected.Date; Show-PlannerView 'future' }
+    })
 
     $preview = [Windows.Controls.StackPanel]::new()
     $heading = [Windows.Controls.TextBlock]::new()
-    $heading.Text = (Convert-PlannerDate $day.Date).ToString('d MMM', $culture)
+    $heading.Text = (Convert-PlannerDate $day.Date).ToString('d MMM yyyy', $culture)
     $heading.FontSize = 14; $heading.FontWeight = 'SemiBold'
     $heading.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Ink')
     [void]$preview.Children.Add($heading)
     $items = @(Get-DayTasks $day)
     $done = @($items | Where-Object IsCompleted).Count
     $summary = [Windows.Controls.TextBlock]::new()
-    $summary.Text = "$done із $($items.Count) виконано"
+    $summary.Text = if ($day.ArchivedAt) { "$done із $($items.Count) виконано" } else { "Заплановано задач: $($items.Count)" }
     $summary.FontSize = 11; $summary.Margin = [Windows.Thickness]::new(0,3,0,6)
     $summary.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Muted')
     [void]$preview.Children.Add($summary)
@@ -438,7 +610,36 @@ function Render-Calendar {
     $archived = @($script:planner.Days.Values | Where-Object ArchivedAt | Sort-Object Date -Descending)
     foreach ($day in $archived) { [void]$CalendarCards.Children.Add((New-CalendarCard $day)) }
     $EmptyCalendar.Visibility = if ($archived.Count) { 'Collapsed' } else { 'Visible' }
+    $FutureCalendarCards.Children.Clear()
+    $future = @($script:planner.Days.Values | Where-Object { [string]::CompareOrdinal($_.Date, $script:planner.ActiveDate) -gt 0 } | Sort-Object Date)
+    foreach ($day in $future) { [void]$FutureCalendarCards.Children.Add((New-CalendarCard $day)) }
+    $EmptyFutureCalendar.Visibility = if ($future.Count) { 'Collapsed' } else { 'Visible' }
     $CalendarTotal.Text = "Усього виконано задач: $(Get-PlannerCompletedTotal $script:planner)"
+}
+function Show-PlanDatePicker {
+    if ((Sync-ActiveDay) -eq 'blocked') { return }
+    if ($script:currentView -ne 'calendar') { Show-PlannerView 'calendar' }
+    $earliest = (Convert-PlannerDate $script:planner.ActiveDate).AddDays(1)
+    $PlanDateCalendar.SelectedDate = $null
+    $PlanDateCalendar.DisplayDateStart = $earliest
+    $PlanDateCalendar.DisplayDate = $earliest
+    $PlanDateCalendar.SelectedDate = $earliest
+    $PlanDateMenu.IsOpen = $true
+    [void]$PlanDateCalendar.Focus()
+}
+function Open-FuturePlan {
+    if ($null -eq $PlanDateCalendar.SelectedDate) { return }
+    $date = $PlanDateCalendar.SelectedDate.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)
+    $now = Get-PlannerNow
+    if ((Sync-ActiveDay $now) -eq 'blocked') { return }
+    if ([string]::CompareOrdinal($date, $script:planner.ActiveDate) -le 0) {
+        $SaveStatus.Text = 'Обери дату після сьогоднішньої.'
+        return
+    }
+    try { $script:planner = New-PlannerFutureDay -Root $dataRoot -State $script:planner -Date $date -Now $now }
+    catch { $SaveStatus.Text = 'Не вдалося зберегти майбутній план.'; return }
+    $script:futureDate = $date
+    Show-PlannerView 'future'
 }
 function Save-Journal([scriptblock]$choosePath = {
     $dialog = [Microsoft.Win32.SaveFileDialog]::new()
@@ -457,26 +658,43 @@ function Save-Journal([scriptblock]$choosePath = {
 }
 function Show-PlannerView([string]$view) {
     if ($script:currentView -eq 'settings' -and $view -ne 'settings' -and -not (Save-PendingBlur)) { return }
+    if ($view -eq 'future') {
+        if ($script:futureDate -ceq $script:planner.ActiveDate) { $view = 'today' }
+        elseif ($script:planner.Days[$script:futureDate].ArchivedAt) {
+            $script:archiveDate = $script:futureDate
+            $view = 'archive'
+        }
+    }
     $script:currentView = $view
     $AddMenu.IsOpen = $false
-    $dayVisible = $view -in @('today', 'archive')
-    $DayToolbar.Visibility = if ($dayVisible -or $view -eq 'editor') { 'Visible' } else { 'Collapsed' }
+    $PlanDateMenu.IsOpen = $false
+    $dayVisible = $view -in @('today', 'archive', 'future')
+    $DateLabel.Visibility = if ($view -eq 'calendar') { 'Collapsed' } else { 'Visible' }
+    $TaskCount.Visibility = if ($view -in @('today', 'editor')) { 'Visible' } else { 'Collapsed' }
+    $TodayButton.Visibility = if ($view -eq 'calendar') { 'Visible' } else { 'Collapsed' }
+    $JournalButton.Visibility = $TodayButton.Visibility
     $ProgressPanel.Visibility = if ($dayVisible) { 'Visible' } else { 'Collapsed' }
     $TaskScroll.Visibility = if ($dayVisible) { 'Visible' } else { 'Collapsed' }
     $CalendarPanel.Visibility = if ($view -eq 'calendar') { 'Visible' } else { 'Collapsed' }
     $SettingsPanel.Visibility = if ($view -eq 'settings') { 'Visible' } else { 'Collapsed' }
     $NoteEditorPanel.Visibility = if ($view -eq 'editor') { 'Visible' } else { 'Collapsed' }
-    $AddButton.Visibility = if ($view -eq 'today') { 'Visible' } else { 'Collapsed' }
-    $BackToCalendar.Visibility = if ($view -eq 'archive') { 'Visible' } else { 'Collapsed' }
+    $AddButton.IsEnabled = $view -ne 'editor'
+    $AddButton.ToolTip = if ($view -eq 'future') { 'Додати до запланованого дня' } else { 'Додати до сьогоднішнього планера' }
+    $BackToCalendar.Visibility = if ($view -in @('archive', 'future')) { 'Visible' } else { 'Collapsed' }
     switch ($view) {
         today { Render-Day $script:planner.Days[$script:planner.ActiveDate]; $TaskScroll.ScrollToTop() }
         archive { Render-Day $script:planner.Days[$script:archiveDate] $false; $TaskScroll.ScrollToTop() }
+        future {
+            Render-Day $script:planner.Days[$script:futureDate]
+            $DayLabel.Text = 'Заплановано'
+            $TaskScroll.ScrollToTop()
+        }
         calendar { $DayLabel.Text = 'Календар'; Render-Calendar }
-        settings { $DayLabel.Text = 'Налаштування' }
+        settings { $DayLabel.Text = 'Налаштування'; $DateLabel.Text = 'Оформлення планера' }
         editor {
-            $day = $script:planner.Days[$script:planner.ActiveDate]
+            $day = $script:planner.Days[$script:editorDate]
             $date = Convert-PlannerDate $day.Date
-            $DayLabel.Text = $culture.TextInfo.ToTitleCase($date.ToString('dddd', $culture))
+            $DayLabel.Text = if ($day.Date -ceq $script:planner.ActiveDate) { $culture.TextInfo.ToTitleCase($date.ToString('dddd', $culture)) } else { 'Заплановано' }
             $DateLabel.Text = $date.ToString('d MMMM yyyy', $culture)
             Update-Progress $day
             [void]$NoteInput.Focus()
@@ -503,25 +721,26 @@ function Sync-ActiveDay([DateTimeOffset]$now = (Get-PlannerNow)) {
         return 'blocked'
     }
     $script:clockProblem = ''
-    $script:editorDate = $script:planner.ActiveDate
-    if ($NoteInput.Text) { $NoteError.Text = 'Настав новий день. Чернетку буде додано до дати, показаної вище.' }
-    if ($script:editorAction -eq 'add_subtask' -and $script:editorBlock.Date -cne $script:editorDate) {
-        $script:editorAction = 'create_task'
-        $script:editorBlock = $null
-        $EditorTitle.Text = 'Нова задача'
-        $NoteInput.MaxLength = 10000
-        $NoteInput.AcceptsReturn = $true
-        $NoteError.Text = 'Блок в архіві. Чернетку можна зберегти як задачу нового дня.'
+    if ([string]::CompareOrdinal($script:editorDate, $date) -lt 0) {
+        $script:editorDate = $date
+        if ($NoteInput.Text) { $NoteError.Text = 'Настав новий день. Чернетку буде додано до дати, показаної вище.' }
+        if ($script:editorAction -eq 'add_subtask') {
+            $script:editorAction = 'create_task'
+            $script:editorBlock = $null
+            $EditorTitle.Text = 'Нова задача'
+            $NoteInput.MaxLength = 10000
+            $NoteInput.AcceptsReturn = $true
+            $NoteError.Text = 'Блок в архіві. Чернетку можна зберегти як задачу нового дня.'
+        }
     }
-    if ($script:currentView -eq 'editor') { Show-PlannerView 'editor' }
-    elseif ($script:currentView -ne 'settings') { Show-PlannerView 'today' }
+    if ($script:currentView -in @('editor', 'calendar', 'future', 'today')) { Show-PlannerView $script:currentView }
     $SaveStatus.Text = 'Попередній день додано до календаря'
     return 'changed'
 }
 function Change-TaskRow([string]$action, $target, $box = $null) {
     $now = Get-PlannerNow
     $status = Sync-ActiveDay $now
-    if ($status -ne 'ready' -or $target.Date -cne $script:planner.ActiveDate) {
+    if ($status -ne 'ready' -or -not (Test-PlannerDayWritable $script:planner $target.Date $now ($action -ne 'delete_task'))) {
         if ($status -eq 'blocked' -and $null -ne $box) {
             $savedTask = $script:planner.Days[$target.Date].Tasks | Where-Object Id -CEQ $target.Id
             $box.IsChecked = $savedTask.IsCompleted
@@ -545,7 +764,7 @@ function Change-TaskRow([string]$action, $target, $box = $null) {
 function Change-BlockRow([string]$action, $target, $box = $null) {
     $now = Get-PlannerNow
     $status = Sync-ActiveDay $now
-    if ($status -ne 'ready' -or $target.Date -cne $script:planner.ActiveDate) {
+    if ($status -ne 'ready' -or -not (Test-PlannerDayWritable $script:planner $target.Date $now ($action -in @('complete', 'uncomplete')))) {
         if ($status -eq 'blocked' -and $box) { $box.IsChecked = -not $box.IsChecked }
         return $false
     }
@@ -562,12 +781,14 @@ function Change-BlockRow([string]$action, $target, $box = $null) {
     }
 }
 function Show-Editor([string]$action, $target = $null) {
-    $status = Sync-ActiveDay
-    if ($status -eq 'blocked' -or ($target -and $target.Date -cne $script:planner.ActiveDate)) { return }
-    if ($action -ne $script:editorAction -or $target.BlockId -cne $script:editorBlock.BlockId) { $NoteInput.Clear() }
+    $now = Get-PlannerNow
+    if ((Sync-ActiveDay $now) -eq 'blocked') { return }
+    $date = if ($target) { $target.Date } elseif ($script:currentView -eq 'future') { $script:futureDate } else { $script:planner.ActiveDate }
+    if (-not (Test-PlannerDayWritable $script:planner $date $now)) { return }
+    if ($date -cne $script:editorDate -or $action -ne $script:editorAction -or $target.BlockId -cne $script:editorBlock.BlockId) { $NoteInput.Clear() }
     $script:editorAction = $action
     $script:editorBlock = $target
-    $script:editorDate = $script:planner.ActiveDate
+    $script:editorDate = $date
     $EditorTitle.Text = switch ($action) {
         create_task { 'Нова задача' }
         create_block { 'Новий блок' }
@@ -582,7 +803,11 @@ function Show-Editor([string]$action, $target = $null) {
 }
 function Close-Editor {
     $NoteInput.Clear(); $NoteError.Text = ''
-    Show-PlannerView 'today'
+    if ($script:editorDate -ceq $script:planner.ActiveDate) { Show-PlannerView 'today' }
+    else {
+        $script:futureDate = $script:editorDate
+        Show-PlannerView 'future'
+    }
 }
 function Save-Editor {
     $now = Get-PlannerNow
@@ -610,7 +835,7 @@ function Update-PlannerInbox {
     if ($result.Imported) {
         if ($script:currentView -eq 'today') { Render-Day $script:planner.Days[$script:planner.ActiveDate] }
         elseif ($script:currentView -eq 'calendar') { Render-Calendar }
-        elseif ($script:currentView -eq 'editor') { Update-Progress $script:planner.Days[$script:planner.ActiveDate] }
+        elseif ($script:currentView -eq 'editor' -and $script:editorDate -ceq $script:planner.ActiveDate) { Update-Progress $script:planner.Days[$script:planner.ActiveDate] }
         $SaveStatus.Text = "Імпортовано блоків: $($result.Imported)"
     }
     if ($result.Rejected) { $SaveStatus.Text = 'Некоректний файл блоку позначено як відхилений.' }
@@ -724,6 +949,15 @@ function Set-BackgroundImage([string]$sourcePath) {
 function Remove-BackgroundFile([string]$path) {
     if ($path) { try { [IO.File]::Delete($path) } catch { Write-Verbose "Could not remove unused background file: $($_.Exception.Message)" } }
 }
+function Get-ContrastForeground([Windows.Media.Color]$color) {
+    $linear = @(foreach ($channel in @($color.R, $color.G, $color.B)) {
+        $value = $channel / 255.0
+        if ($value -le 0.04045) { $value / 12.92 }
+        else { [Math]::Pow(($value + 0.055) / 1.055, 2.4) }
+    })
+    $luminance = 0.2126 * $linear[0] + 0.7152 * $linear[1] + 0.0722 * $linear[2]
+    if ($luminance -gt 0.179) { '#000000' } else { '#FFFFFF' }
+}
 function Apply-Appearance {
     $canvasHex = if ($script:prefs.Theme -eq 'Dark') { $script:prefs.DarkCanvas } else { $script:prefs.LightCanvas }
     $canvasColor = [Windows.Media.ColorConverter]::ConvertFromString($canvasHex)
@@ -731,30 +965,36 @@ function Apply-Appearance {
     $window.Resources['Canvas'] = Brush $canvasHex
     $window.Resources['Accent'] = Brush $script:prefs.Accent
     $accentColor = [Windows.Media.ColorConverter]::ConvertFromString($script:prefs.Accent)
-    $accentBright = (0.2126*$accentColor.R + 0.7152*$accentColor.G + 0.0722*$accentColor.B) -gt 155
-    $window.Resources['Tick'] = Brush $(if ($accentBright) { '#19151E' } else { '#FFFFFF' })
+    $accentInk = Brush (Get-ContrastForeground $accentColor)
+    $window.Resources['Tick'] = $accentInk
+    $window.Resources['OnAccent'] = $accentInk
     if ($bright) {
         $window.Resources['Ink'] = Brush '#24202D'; $window.Resources['Muted'] = Brush '#746A80'; $window.Resources['Line'] = Brush '#C5BBCE'; $window.Resources['Soft'] = Brush '#EAE5F0'
+        $window.Resources['UtilitySurface'] = Brush '#EFEAF4'
         if ($BackgroundPhoto.Source) { $window.Resources['Muted'] = Brush '#494153'; $window.Resources['Line'] = Brush '#6A6075' }
     } else {
         $window.Resources['Ink'] = Brush '#F5F0FA'; $window.Resources['Muted'] = Brush '#B0A5BC'; $window.Resources['Line'] = Brush '#64576F'; $window.Resources['Soft'] = Brush '#302936'
+        $window.Resources['UtilitySurface'] = Brush '#24212D'
         if ($BackgroundPhoto.Source) { $window.Resources['Muted'] = Brush '#DED6E7'; $window.Resources['Line'] = Brush '#AEA1BB' }
     }
     $gradient = [Windows.Media.LinearGradientBrush]::new()
     $gradient.StartPoint = [Windows.Point]::new(0,0); $gradient.EndPoint = [Windows.Point]::new(1,1)
-    $gradient.GradientStops.Add([Windows.Media.GradientStop]::new([Windows.Media.ColorConverter]::ConvertFromString('#C0FFFFFF'),0))
-    $gradient.GradientStops.Add([Windows.Media.GradientStop]::new([Windows.Media.ColorConverter]::ConvertFromString('#A0' + $script:prefs.Accent.Substring(1)),0.4))
+    $gradient.GradientStops.Add([Windows.Media.GradientStop]::new([Windows.Media.ColorConverter]::ConvertFromString('#55FFFFFF'),0))
+    $gradient.GradientStops.Add([Windows.Media.GradientStop]::new([Windows.Media.ColorConverter]::ConvertFromString('#60' + $script:prefs.Accent.Substring(1)),0.4))
     $gradient.GradientStops.Add([Windows.Media.GradientStop]::new([Windows.Media.ColorConverter]::ConvertFromString('#25FFFFFF'),0.7))
-    $gradient.GradientStops.Add([Windows.Media.GradientStop]::new($accentColor,1))
+    $gradient.GradientStops.Add([Windows.Media.GradientStop]::new([Windows.Media.ColorConverter]::ConvertFromString('#80' + $script:prefs.Accent.Substring(1)),1))
     $Glass.BorderBrush = $gradient
     $Glass.Background = Brush ('#18' + $script:prefs.Accent.Substring(1))
     $Glass.Effect.Color = $accentColor
     $Glass.CornerRadius = [Windows.CornerRadius]::new($(if ($script:prefs.Rounded) { 22 } else { 0 }))
     $Paper.CornerRadius = [Windows.CornerRadius]::new($(if ($script:prefs.Rounded) { 18 } else { 0 }))
+    $lowerRadius = $Paper.CornerRadius.BottomRight
+    $UtilityBar.CornerRadius = [Windows.CornerRadius]::new(0,0,$lowerRadius,$lowerRadius)
     Update-BackgroundBounds
     $RoundedToggle.IsChecked = $script:prefs.Rounded
     $KeepOnTop.IsChecked = $script:prefs.Topmost; $window.Topmost = $script:prefs.Topmost
-    $ThemeButton.Content = if ($script:prefs.Theme -eq 'Dark') { '☀' } else { '☾' }
+    $themeIcon = if ($script:prefs.Theme -eq 'Dark') { 'IconSun' } else { 'IconMoon' }
+    $ThemeButton.Content = $window.Resources[$themeIcon]
     $AccentValue.Text = $script:prefs.Accent; $CanvasValue.Text = $canvasHex
 }
 function Choose-Color([bool]$isAccent) {
@@ -779,6 +1019,12 @@ $CalendarButton.Add_Click({
 })
 $BackToCalendar.Add_Click({ Show-PlannerView 'calendar' })
 $TodayButton.Add_Click({ Show-PlannerView 'today' })
+$PlanButton.Add_Click({ Show-PlanDatePicker })
+$OpenPlannedDay.Add_Click({ Open-FuturePlan })
+$PlanDateMenu.Add_PreviewKeyDown({
+    param($sender, $eventArgs)
+    if ($eventArgs.Key -eq 'Escape') { $PlanDateMenu.IsOpen = $false; [void]$PlanButton.Focus(); $eventArgs.Handled = $true }
+})
 $JournalButton.Add_Click({ Save-Journal })
 $AddButton.Add_Click({ $AddMenu.IsOpen = -not $AddMenu.IsOpen; if ($AddMenu.IsOpen) { [void]$AddTaskType.Focus() } })
 $AddMenu.Add_KeyDown({ param($sender, $eventArgs) if ($eventArgs.Key -eq 'Escape') { $AddMenu.IsOpen = $false; [void]$AddButton.Focus() } })
@@ -975,7 +1221,7 @@ if ($Verify) {
     $CalendarCards.Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
     if ($script:currentView -ne 'archive' -or $TaskList.Children.Count -ne 2 -or $TaskList.Children[0].Children.Count -ne 1 -or
         -not $TaskList.Children[0].Children[0].IsChecked -or $NotesList.Children.Count -ne 1 -or
-        $AddButton.Visibility -ne 'Collapsed' -or -not [object]::ReferenceEquals($script:planner, $calendarState)) { throw 'Read-only archived planner failed.' }
+        -not $AddButton.IsVisible -or -not $AddButton.IsEnabled -or -not [object]::ReferenceEquals($script:planner, $calendarState)) { throw 'Read-only archived planner failed.' }
     $BackToCalendar.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     if ($script:currentView -ne 'calendar') { throw 'Archive navigation failed.' }
     $TodayButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
@@ -1141,7 +1387,7 @@ if ($Verify) {
     $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $header = $BlockList.Children[0].Child.Children[0]
     $toggle = $header.Children[1]
-    if ($toggle.Content.Text -notmatch '1/2$') { throw 'Block progress did not update.' }
+    if ($toggle.Content.Children[1].Text -notmatch '1/2$') { throw 'Block progress did not update.' }
     $toggle.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     if ($toggle.Tag.Body.Visibility -ne 'Collapsed' -or -not (Open-PlannerStore -Root $dataRoot -Now $script:testNow).Days[$active].Blocks[0].IsCollapsed) {
         throw 'Block did not persist collapse.'
@@ -1228,6 +1474,122 @@ if ($Verify) {
     $subtaskJournal = @(Get-Content -LiteralPath $journalPath -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object BlockId -EQ $importId)
     if ($subtaskJournal.Count -ne 3 -or $subtaskJournal[1].Type -ne 'completed') { throw 'Subtask JSONL export failed.' }
 
+    $window.Width = 340; $window.Height = 420
+    foreach ($key in ($window.Resources.Keys | Where-Object { $window.Resources[$_] -is [Windows.Media.StreamGeometry] })) {
+        $bounds = $window.Resources[$key].Bounds
+        if ($bounds.IsEmpty -or $bounds.Left -lt 0 -or $bounds.Top -lt 0 -or $bounds.Right -gt 24 -or $bounds.Bottom -gt 24) {
+            throw "Icon $key has geometry outside its viewport."
+        }
+    }
+    foreach ($viewName in @('today','calendar','settings')) {
+        Show-PlannerView $viewName
+        $window.UpdateLayout()
+        if (-not $AddButton.IsVisible -or -not $AddButton.IsEnabled -or $AddButton.ActualWidth -lt 85 -or
+            $AddButton.ActualHeight -lt 34 -or [Math]::Abs($UtilityBar.ActualWidth - $Paper.ActualWidth) -gt 0.5) {
+            throw "The add button or bottom bar does not fit $viewName at minimum size."
+        }
+        $settingsPosition = $SettingsButton.TranslatePoint([Windows.Point]::new(0,0), $UtilityBar)
+        $pinPosition = $KeepOnTop.TranslatePoint([Windows.Point]::new(0,0), $UtilityBar)
+        if (-not $SettingsButton.IsVisible -or -not $KeepOnTop.IsVisible -or $settingsPosition.X -le $pinPosition.X -or
+            $settingsPosition.X + $SettingsButton.ActualWidth -gt $UtilityBar.ActualWidth) { throw 'Footer controls did not fit on the right.' }
+    }
+    $keepOnTopBefore = $window.Topmost
+    $KeepOnTop.IsChecked = -not $keepOnTopBefore
+    $KeepOnTop.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($window.Topmost -eq $keepOnTopBefore -or (Read-Preferences).Topmost -ne $window.Topmost) { throw 'Footer pin did not persist.' }
+    $KeepOnTop.IsChecked = $keepOnTopBefore
+    $KeepOnTop.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    Show-PlannerView 'calendar'
+    $AddButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if (-not $AddMenu.IsOpen) { throw 'Add menu did not open from calendar.' }
+    $AddBlockType.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:currentView -ne 'editor' -or $script:editorDate -ne $newDate -or $AddButton.IsEnabled) { throw 'Calendar add did not target the open day.' }
+    $NoteCancel.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+
+    # The same WPF controls and an injected local clock exercise the new date flow.
+    Show-PlannerView 'calendar'
+    $PlanButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if (-not $PlanDateMenu.IsOpen -or $PlanDateCalendar.DisplayDateStart -ne $script:testNow.Date.AddDays(1)) {
+        throw 'Plan did not open with today and earlier dates unavailable.'
+    }
+    $plannedDate = Get-PlannerDateKey ($script:testNow.AddDays(1))
+    $OpenPlannedDay.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:currentView -ne 'future' -or $script:futureDate -ne $plannedDate -or $script:planner.SchemaVersion -ne 3 -or
+        $script:planner.ActiveDate -ne $newDate -or @(Get-ChildItem -LiteralPath $dataRoot -Filter 'state.schema-v2.*.bak').Count -ne 1) {
+        throw 'Future plan creation or schema backup failed.'
+    }
+    foreach ($item in @(
+        @{ Button = $AddTaskType; Text = 'Запланована задача' }
+        @{ Button = $AddTaskType; Text = 'Невиконана задача' }
+        @{ Button = $AddNoteType; Text = 'Запланована нотатка' }
+        @{ Button = $AddBlockType; Text = 'Запланований блок' }
+    )) {
+        $item.Button.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+        $NoteInput.Text = $item.Text
+        $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    }
+    $body = $BlockList.Children[0].Child.Children[1]
+    $body.Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $NoteInput.Text = 'Запланована підзадача'
+    $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $futureTask = $script:planner.Days[$plannedDate].Tasks[0]
+    $plannedBlock = $script:planner.Days[$plannedDate].Blocks[0]
+    $futureSubtask = $plannedBlock.Subtasks[0]
+    $subtaskBox = $BlockList.Children[0].Child.Children[1].Children[0].Children[1]
+    if ($TaskList.Children[0].Children[1].IsEnabled -or $subtaskBox.IsEnabled -or
+        $script:planner.Days[$plannedDate].Notes[0].Text -ne 'Запланована нотатка' -or $script:planner.Days[$newDate].Tasks.Count -ne 0) {
+        throw 'Future edits or locked checkboxes failed.'
+    }
+    $attempt = Invoke-PlannerChange -Root $dataRoot -State $script:planner -ExpectedDate $plannedDate -Action complete_task -Now $script:testNow -TaskId $futureTask.Id
+    if (-not [object]::ReferenceEquals($attempt, $script:planner)) { throw 'Future task completed before its date.' }
+    $attempt = Set-PlannerBlock -Root $dataRoot -State $script:planner -Date $plannedDate -Now $script:testNow -Action complete -BlockId $plannedBlock.Id -TaskId $futureSubtask.Id
+    if (-not [object]::ReferenceEquals($attempt, $script:planner)) { throw 'Future subtask completed before its date.' }
+
+    $script:planner = Open-PlannerStore -Root $dataRoot -Now $script:testNow
+    $BackToCalendar.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $window.UpdateLayout()
+    if ($FutureCalendarCards.Children.Count -ne 1 -or $FutureCalendarCards.Children[0].Tag -ne $plannedDate -or
+        $FutureCalendarScroll.ActualHeight -le 0 -or $CalendarScroll.ActualHeight -le 0 -or -not $PlanButton.IsVisible) { throw 'Calendar sections did not fit or restore the saved plan.' }
+    $FutureCalendarCards.Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:currentView -ne 'future' -or $TaskList.Children.Count -ne 2) { throw 'Future calendar card did not reopen the plan.' }
+    $countBefore = $script:planner.Days.Count
+    $BackToCalendar.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $PlanButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $OpenPlannedDay.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:planner.Days.Count -ne $countBefore -or $TaskList.Children.Count -ne 2) { throw 'Existing date was duplicated or overwritten.' }
+
+    $skippedDate = Get-PlannerDateKey ($script:testNow.AddDays(2))
+    $script:planner = New-PlannerFutureDay -Root $dataRoot -State $script:planner -Date $skippedDate -Now $script:testNow
+    $script:planner = Invoke-PlannerChange -Root $dataRoot -State $script:planner -ExpectedDate $skippedDate -Action create_task -Now $script:testNow -Text 'План пропущеного дня'
+    Show-PlannerView 'today'
+    $script:testNow = [DateTimeOffset]::new($script:testNow.Date.AddDays(1), $script:testNow.Offset)
+    Update-PlannerInbox
+    if ($script:planner.ActiveDate -ne $plannedDate -or $TaskList.Children.Count -ne 2 -or -not $TaskList.Children[0].Children[1].IsEnabled -or
+        $script:planner.Days[$plannedDate].Tasks[0].Id -ne $futureTask.Id) { throw 'Planned tasks did not appear on the home screen on their date.' }
+    $box = $TaskList.Children[0].Children[1]
+    $box.IsChecked = $true; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $subtaskBox = $BlockList.Children[0].Child.Children[1].Children[0].Children[1]
+    $subtaskBox.IsChecked = $true; $subtaskBox.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $AddTaskType.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $NoteInput.Text = 'Додано в сам день'
+    $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $box = $TaskList.Children[2].Children[1]
+    $box.IsChecked = $true; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $script:testNow = $script:testNow.AddDays(2)
+    $script:planner = Open-PlannerStore -Root $dataRoot -Now $script:testNow
+    Update-PlannerInbox
+    Show-PlannerView 'calendar'
+    $archivedPlan = $script:planner.Days[$plannedDate]
+    $skippedPlan = $script:planner.Days[$skippedDate]
+    if ($FutureCalendarCards.Children.Count -ne 0 -or $CalendarCards.Children[0].Tag -ne $skippedDate -or
+        -not $skippedPlan.ArchivedAt -or $skippedPlan.Tasks[0].IsCompleted -or -not $archivedPlan.ArchivedAt -or
+        ($archivedPlan.Tasks.IsCompleted -join ',') -ne 'True,False,True' -or -not $archivedPlan.Blocks[0].Subtasks[0].IsCompleted -or
+        $CalendarCards.Children[1].Content.Children[1].Text -ne '3 із 4 виконано') { throw 'Planned and same-day work did not archive with actual completion.' }
+    $script:planner = Open-PlannerStore -Root $dataRoot -Now $script:testNow
+    if (@($script:planner.Events | Where-Object { $_.TaskId -eq $futureTask.Id -and $_.PlanDate -eq $plannedDate }).Count -ne 2) {
+        throw 'Planned task activity lost or duplicated its history.'
+    }
+
     $window.Close()
     'PASS: repeatable WPF task lifecycle, notes, atomic save failure, legacy migration, protected corrupt data, window appearance and position'
     'PASS: WPF timer midnight transition, missed days, draft preservation, read-only calendar, hover metadata and completed total'
@@ -1235,6 +1597,8 @@ if ($Verify) {
     'PASS: PNG and JPEG backgrounds, live blur, persistence, all views, invalid image replacement, fallback and removal'
     'PASS: schema v1 backup and migration, block UI lifecycle, calendar preview, read-only archive and subtask journal'
     'PASS: companion script, live inbox, failed write retry, duplicate IDs, invalid input and queued import on startup'
+    'PASS: visible add action at minimum size, calendar-to-current-day editor, full-width footer and pinned window preference'
+    'PASS: future date picker, one saved plan per date, locked completion before the day, daily activation and accurate archive after missed days'
     return
 }
 $dayTimer = New-PlannerDayTimer ([TimeSpan]::FromSeconds(1))

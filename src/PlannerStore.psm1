@@ -46,16 +46,20 @@ function Save-PlannerStore([string]$Root, [hashtable]$State) {
     $json = ConvertTo-Json -InputObject $State -Depth 10 -Compress
     Write-PlannerText -Path $path -Text $json -BackupPath ($path + '.bak')
 }
+function Backup-PlannerSchema([string]$Root, [int]$Version) {
+    $name = "state.schema-v$Version." + [guid]::NewGuid().ToString('N') + '.bak'
+    [IO.File]::Copy((Join-Path $Root 'state.json'), (Join-Path $Root $name))
+}
 
 function Read-PlannerStore([string]$Path) {
     $source = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($source.SchemaVersion -notin @(1, 2) -or $source.Days -isnot [pscustomobject] -or $source.Events -isnot [array]) {
+    if ($source.SchemaVersion -notin @(1, 2, 3) -or $source.Days -isnot [pscustomobject] -or $source.Events -isnot [array]) {
         throw 'Invalid or unsupported planner data.'
     }
     $days = @{}
     $usedIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $seenBlocks = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    if ($source.SchemaVersion -eq 2) {
+    if ($source.SchemaVersion -ge 2) {
         if ($source.BlockIds -isnot [array]) { throw 'Missing block ID history.' }
         foreach ($id in $source.BlockIds) {
             if ($id -isnot [string] -or $id -cnotmatch '\A[a-z0-9][a-z0-9_-]{0,79}\z' -or -not $usedIds.Add($id)) { throw 'Invalid block ID history.' }
@@ -63,9 +67,11 @@ function Read-PlannerStore([string]$Path) {
     }
     foreach ($entry in $source.Days.PSObject.Properties) {
         $day = $entry.Value
+        $relativeDate = [string]::CompareOrdinal($entry.Name, [string]$source.ActiveDate)
+        $shouldBeArchived = if ($source.SchemaVersion -ge 3) { $relativeDate -lt 0 } else { $relativeDate -ne 0 }
         if ($entry.Name -notmatch '^\d{4}-\d{2}-\d{2}$' -or $day.Date -cne $entry.Name -or
             $day.Tasks -isnot [array] -or $day.Notes -isnot [array] -or
-            ($null -eq $day.ArchivedAt) -ne ($entry.Name -eq $source.ActiveDate)) {
+            ($null -ne $day.ArchivedAt) -ne $shouldBeArchived) {
             throw 'Invalid planner day.'
         }
         [void][datetime]::ParseExact($entry.Name, 'yyyy-MM-dd', $Invariant)
@@ -144,15 +150,14 @@ function Open-PlannerStore {
     if (Test-Path -LiteralPath $path) {
         $state = Read-PlannerStore $path
         if ($state.SchemaVersion -eq 1) {
-            $backup = Join-Path $Root ('state.schema-v1.' + [guid]::NewGuid().ToString('N') + '.bak')
-            [IO.File]::Copy($path, $backup)
+            Backup-PlannerSchema $Root 1
             $state.SchemaVersion = 2
             Save-PlannerStore $Root $state
         }
         return $state
     }
     if ((Test-Path -LiteralPath ($path + '.bak')) -or
-        ([IO.Directory]::Exists($Root) -and (Get-ChildItem -LiteralPath $Root -File -Filter 'state.schema-v1.*.bak' | Select-Object -First 1))) {
+        ([IO.Directory]::Exists($Root) -and (Get-ChildItem -LiteralPath $Root -File -Filter 'state.schema-v*.*.bak' | Select-Object -First 1))) {
         throw 'Planner data is missing. The backup was preserved.'
     }
 
@@ -173,7 +178,8 @@ function Invoke-PlannerChange {
         [DateTimeOffset]$Now, [string]$Text, [string]$TaskId
     )
 
-    if ($ExpectedDate -cne $State.ActiveDate) { return $State }
+    $needsToday = $Action -in @('complete_task', 'reopen_task')
+    if (-not (Test-PlannerDayWritable $State $ExpectedDate $Now $needsToday)) { return $State }
     $day = $State.Days[$ExpectedDate]
     $updated = [pscustomobject]@{ Date = $day.Date; ArchivedAt = $null; Tasks = $day.Tasks; Notes = $day.Notes; Blocks = $day.Blocks }
     $event = $null
@@ -213,19 +219,45 @@ function Invoke-PlannerChange {
     $next
 }
 
+function Test-PlannerDayWritable([hashtable]$State, [string]$Date, [DateTimeOffset]$Now, [bool]$NeedsToday = $false) {
+    $today = Get-PlannerDateKey $Now
+    $today -ceq $State.ActiveDate -and $State.Days.ContainsKey($Date) -and
+        $null -eq $State.Days[$Date].ArchivedAt -and (-not $NeedsToday -or $Date -ceq $today)
+}
+
+function New-PlannerFutureDay {
+    param([string]$Root, [hashtable]$State, [string]$Date, [DateTimeOffset]$Now)
+    [void][datetime]::ParseExact($Date, 'yyyy-MM-dd', $Invariant)
+    $today = Get-PlannerDateKey $Now
+    if ($today -cne $State.ActiveDate -or [string]::CompareOrdinal($Date, $today) -le 0) {
+        throw 'Select a date after today.'
+    }
+    if ($State.Days.ContainsKey($Date)) { return $State }
+    if ($State.SchemaVersion -eq 2) { Backup-PlannerSchema $Root 2 }
+    $next = $State.Clone()
+    $next.SchemaVersion = 3
+    $next.Days = $State.Days.Clone()
+    $next.Days.Add($Date, (New-PlannerDay $Date))
+    Save-PlannerStore $Root $next
+    $next
+}
+
 function Sync-PlannerDay {
     param([string]$Root, [hashtable]$State, [DateTimeOffset]$Now)
 
     $date = Get-PlannerDateKey $Now
     $active = $State.ActiveDate
     if ([string]::CompareOrdinal($date, $active) -le 0) { return $State }
-    $day = $State.Days[$active]
     $next = $State.Clone()
     $next.Days = $State.Days.Clone()
-    $next.Days[$active] = [pscustomobject]@{
-        Date = $active; Tasks = $day.Tasks; Notes = $day.Notes; Blocks = $day.Blocks; ArchivedAt = $Now.ToString('o', $Invariant)
+    foreach ($day in $State.Days.Values) {
+        if ($null -eq $day.ArchivedAt -and [string]::CompareOrdinal($day.Date, $date) -lt 0) {
+            $next.Days[$day.Date] = [pscustomobject]@{
+                Date = $day.Date; Tasks = $day.Tasks; Notes = $day.Notes; Blocks = $day.Blocks; ArchivedAt = $Now.ToString('o', $Invariant)
+            }
+        }
     }
-    $next.Days.Add($date, (New-PlannerDay $date))
+    if (-not $next.Days.ContainsKey($date)) { $next.Days.Add($date, (New-PlannerDay $date)) }
     $next.ActiveDate = $date
     Save-PlannerStore $Root $next
     $next
@@ -234,6 +266,7 @@ function Sync-PlannerDay {
 function Get-PlannerCompletedTotal([hashtable]$State) {
     $count = 0
     foreach ($day in $State.Days.Values) {
+        if ([string]::CompareOrdinal($day.Date, $State.ActiveDate) -gt 0) { continue }
         foreach ($task in $day.Tasks) { if ($task.IsCompleted) { $count++ } }
         foreach ($block in $day.Blocks) {
             foreach ($task in $block.Subtasks) { if ($task.IsCompleted) { $count++ } }
@@ -291,7 +324,8 @@ function Set-PlannerBlock {
         [ValidateSet('create','add','complete','uncomplete','delete_subtask','delete_block','toggle')][string]$Action,
         [string]$BlockId, [string]$TaskId, [string]$Text, $Request)
 
-    if ($Date -cne $State.ActiveDate -or $Date -cne (Get-PlannerDateKey $Now)) { return $State }
+    $needsToday = ($null -ne $Request) -or ($Action -in @('complete', 'uncomplete'))
+    if (-not (Test-PlannerDayWritable $State $Date $Now $needsToday)) { return $State }
     $day = $State.Days[$Date]
     $blocks = $day.Blocks
     $ids = $State.BlockIds
@@ -397,4 +431,4 @@ function Export-PlannerJournal {
     Write-PlannerText -Path $Path -Text $lines.ToString()
 }
 
-Export-ModuleMember -Function Open-PlannerStore, Invoke-PlannerChange, Get-PlannerDateKey, Write-PlannerText, Sync-PlannerDay, Get-PlannerCompletedTotal, Export-PlannerJournal, Set-PlannerBlock, Submit-PlannerBlock, Receive-PlannerBlock
+Export-ModuleMember -Function Open-PlannerStore, Invoke-PlannerChange, Get-PlannerDateKey, Write-PlannerText, Sync-PlannerDay, Get-PlannerCompletedTotal, Export-PlannerJournal, Set-PlannerBlock, Submit-PlannerBlock, Receive-PlannerBlock, New-PlannerFutureDay, Test-PlannerDayWritable
