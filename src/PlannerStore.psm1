@@ -30,7 +30,8 @@ function New-PlannerDay([string]$Date) {
 }
 
 function New-PlannerEvent {
-    param([string]$Type, $Task, [string]$PlanDate, [DateTimeOffset]$Now, $PreviousState, $NewState, [string]$BlockId)
+    param([string]$Type, $Task, [string]$PlanDate, [DateTimeOffset]$Now, $PreviousState, $NewState,
+        [string]$BlockId, [string]$PreviousText)
 
     $event = [pscustomobject]@{
         Id = [guid]::NewGuid().ToString('N'); Type = $Type; TaskId = $Task.Id; Text = $Task.Text
@@ -38,6 +39,10 @@ function New-PlannerEvent {
         PreviousState = $PreviousState; NewState = $NewState
     }
     if ($BlockId) { $event | Add-Member -NotePropertyName BlockId -NotePropertyValue $BlockId }
+    if ($PSBoundParameters.ContainsKey('PreviousText')) { $event | Add-Member -NotePropertyName PreviousText -NotePropertyValue $PreviousText }
+    if ($Task.Recommendation) {
+        $event | Add-Member -NotePropertyName RecommendationKey -NotePropertyValue $Task.Recommendation.Key
+    }
     $event
 }
 
@@ -59,7 +64,7 @@ function Read-PlannerStore([string]$Path) {
     }
     $days = @{}
     $usedIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $seenBlocks = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $liveBlockIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     if ($source.SchemaVersion -ge 2) {
         if ($source.BlockIds -isnot [array]) { throw 'Missing block ID history.' }
         foreach ($id in $source.BlockIds) {
@@ -79,14 +84,17 @@ function Read-PlannerStore([string]$Path) {
         if ($day.ArchivedAt) { [void][DateTimeOffset]::ParseExact($day.ArchivedAt, 'o', $Invariant) }
         foreach ($task in $day.Tasks) {
             if (-not $task.Id -or $task.Text -isnot [string] -or $task.IsCompleted -isnot [bool]) { throw 'Invalid planner task.' }
+            if ($task.Origin -eq 'orca') { Assert-PlannerRecommendation $task.Recommendation }
         }
         foreach ($note in $day.Notes) {
             if (-not $note.Id -or $note.Text -isnot [string]) { throw 'Invalid planner note.' }
         }
         if ($source.SchemaVersion -eq 1) { $day | Add-Member -NotePropertyName Blocks -NotePropertyValue @() -Force }
         if ($day.Blocks -isnot [array]) { throw 'Invalid planner blocks.' }
+        $dayBlockIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         foreach ($block in $day.Blocks) {
-            if ($block.Id -isnot [string] -or -not $usedIds.Contains($block.Id) -or -not $seenBlocks.Add($block.Id) -or
+            if ($block.Id -isnot [string] -or -not $usedIds.Contains($block.Id) -or -not $dayBlockIds.Add($block.Id) -or
+                ($null -eq $day.ArchivedAt -and -not $liveBlockIds.Add($block.Id)) -or
                 $block.Title -isnot [string] -or [string]::IsNullOrWhiteSpace($block.Title) -or $block.Subtasks -isnot [array] -or $block.IsCollapsed -isnot [bool]) { throw 'Invalid planner block.' }
             $subtaskIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
             foreach ($task in $block.Subtasks) {
@@ -205,7 +213,8 @@ function Invoke-PlannerChange {
         } else {
             $done = $Action -eq 'complete_task'
             if ($task.IsCompleted -eq $done) { return $State }
-            $replacement = [pscustomobject]@{ Id = $task.Id; Text = $task.Text; CreatedAt = $task.CreatedAt; Origin = $task.Origin; IsCompleted = $done }
+            $replacement = $task.PSObject.Copy()
+            $replacement.IsCompleted = $done
             $updated.Tasks = @(foreach ($item in $day.Tasks) { if ($item.Id -ceq $TaskId) { $replacement } else { $item } })
             $type = if ($done) { 'completed' } else { 'reopened' }
             $status = if ($done) { 'completed' } else { 'open' }
@@ -216,6 +225,135 @@ function Invoke-PlannerChange {
     $next.Days = $State.Days.Clone()
     $next.Days[$day.Date] = $updated
     if ($null -ne $event) { $next.Events = @($State.Events) + $event }
+    Save-PlannerStore $Root $next
+    $next
+}
+
+function Edit-PlannerTask {
+    param([string]$Root, [hashtable]$State, [string]$Date, [DateTimeOffset]$Now,
+        [string]$TaskId, [string]$Text, [string]$BlockId)
+
+    if (-not (Test-PlannerDayWritable $State $Date $Now)) { throw 'The planner day is no longer writable.' }
+    $textLimit = if ($BlockId) { 1000 } else { 10000 }
+    if ([string]::IsNullOrWhiteSpace($Text) -or $Text.Length -gt $textLimit) { throw 'Invalid text length.' }
+
+    $day = $State.Days[$Date]
+    $block = if ($BlockId) { $day.Blocks | Where-Object Id -CEQ $BlockId | Select-Object -First 1 }
+    $tasks = if ($BlockId) { $block.Subtasks } else { $day.Tasks }
+    $task = $tasks | Where-Object Id -CEQ $TaskId | Select-Object -First 1
+    if ($null -eq $task) { throw 'The planner task no longer exists.' }
+    $text = $Text.Trim()
+    if ($task.Text -ceq $text) { return $State }
+
+    $updatedTask = $task.PSObject.Copy()
+    $updatedTask.Text = $text
+    $updatedTasks = @(foreach ($item in $tasks) {
+        if ($item.Id -ceq $TaskId) { $updatedTask } else { $item }
+    })
+    $updatedDay = $day.PSObject.Copy()
+    if ($BlockId) {
+        $updatedBlock = $block.PSObject.Copy()
+        $updatedBlock.Subtasks = $updatedTasks
+        $updatedDay.Blocks = @(foreach ($item in $day.Blocks) {
+            if ($item.Id -ceq $BlockId) { $updatedBlock } else { $item }
+        })
+    } else { $updatedDay.Tasks = $updatedTasks }
+
+    $status = if ($task.IsCompleted) { 'completed' } else { 'open' }
+    $event = New-PlannerEvent -Type 'edited' -Task $updatedTask -PlanDate $Date -Now $Now -BlockId $BlockId `
+        -PreviousText $task.Text -PreviousState $status -NewState $status
+    $next = $State.Clone()
+    $next.Days = $State.Days.Clone()
+    $next.Days[$Date] = $updatedDay
+    $next.Events = @($State.Events) + $event
+    Save-PlannerStore $Root $next
+    $next
+}
+
+function Move-PlannerTask {
+    param([string]$Root, [hashtable]$State, [string]$Date, [DateTimeOffset]$Now, [string]$TaskId, [int]$Index, [string]$BlockId)
+
+    if (-not (Test-PlannerDayWritable $State $Date $Now $true)) { return $State }
+    $day = $State.Days[$Date]
+    $existing = $day.Tasks
+    if ($BlockId) {
+        $block = $day.Blocks | Where-Object Id -CEQ $BlockId | Select-Object -First 1
+        if (-not $block) { return $State }
+        $existing = $block.Subtasks
+    }
+    if ($Index -lt 0 -or $Index -ge $existing.Count) { return $State }
+    $tasks = [Collections.Generic.List[object]]::new()
+    $tasks.AddRange([object[]]$existing)
+    $from = -1
+    for ($i = 0; $i -lt $tasks.Count; $i++) {
+        if ($tasks[$i].Id -ceq $TaskId) { $from = $i; break }
+    }
+    if ($from -lt 0 -or $from -eq $Index) { return $State }
+    $task = $tasks[$from]
+    $tasks.RemoveAt($from)
+    $tasks.Insert($Index, $task)
+
+    $updated = $day.PSObject.Copy()
+    if ($BlockId) {
+        $movedBlock = $block.PSObject.Copy()
+        $movedBlock.Subtasks = $tasks.ToArray()
+        $updated.Blocks = @(foreach ($item in $day.Blocks) { if ($item.Id -ceq $BlockId) { $movedBlock } else { $item } })
+    } else { $updated.Tasks = $tasks.ToArray() }
+    $next = $State.Clone()
+    $next.Days = $State.Days.Clone()
+    $next.Days[$Date] = $updated
+    Save-PlannerStore $Root $next
+    $next
+}
+
+function Assert-PlannerRecommendation($Item) {
+    if ($Item.Key -isnot [string] -or $Item.Key -cnotmatch '\A[a-z0-9][a-z0-9_.:-]{0,119}\z' -or
+        $Item.Priority -cnotin @('urgent','high','medium','low')) {
+        throw 'Invalid recommendation identity or priority.'
+    }
+    $limits = @{ Title = 220; Reason = 280; Source = 350; Project = 80 }
+    foreach ($field in $limits.Keys) {
+        $value = $Item.$field
+        if ($value -isnot [string] -or [string]::IsNullOrWhiteSpace($value) -or $value.Length -gt $limits[$field] -or $value -match '[\x00-\x1f]') {
+            throw "Invalid recommendation field $field."
+        }
+    }
+}
+
+function Get-PlannerRecommendationKeys([hashtable]$State, [string]$Date) {
+    foreach ($event in $State.Events) {
+        if ($event.PlanDate -ceq $Date -and $event.Type -eq 'created' -and $event.RecommendationKey) {
+            $event.RecommendationKey
+        }
+    }
+}
+
+function Add-PlannerRecommendations {
+    param([string]$Root, [hashtable]$State, [string]$Date, [DateTimeOffset]$Now, [array]$Items)
+
+    if (-not (Test-PlannerDayWritable $State $Date $Now $true)) { throw 'The planner date has changed.' }
+    if (-not $Items.Count) { return $State }
+    $keys = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($key in (Get-PlannerRecommendationKeys $State $Date)) { [void]$keys.Add($key) }
+    if ($keys.Count + $Items.Count -gt 5) { throw 'The Orca daily limit is five tasks.' }
+
+    $events = @()
+    $tasks = @(foreach ($item in $Items) {
+        Assert-PlannerRecommendation $item
+        if (-not $keys.Add($item.Key)) { throw 'This recommendation has already been added today.' }
+        $task = [pscustomobject]@{
+            Id = [guid]::NewGuid().ToString('N'); Text = $item.Title; IsCompleted = $false
+            CreatedAt = $Now.ToString('o', $Invariant); Origin = 'orca'; Recommendation = $item
+        }
+        $events += New-PlannerEvent -Type 'created' -Task $task -PlanDate $Date -Now $Now -NewState 'open'
+        $task
+    })
+    $day = $State.Days[$Date].PSObject.Copy()
+    $day.Tasks = @($day.Tasks) + $tasks
+    $next = $State.Clone()
+    $next.Days = $State.Days.Clone()
+    $next.Days[$Date] = $day
+    $next.Events = @($State.Events) + $events
     Save-PlannerStore $Root $next
     $next
 }
@@ -255,14 +393,35 @@ function Sync-PlannerDay {
     if ([string]::CompareOrdinal($date, $active) -le 0) { return $State }
     $next = $State.Clone()
     $next.Days = $State.Days.Clone()
-    foreach ($day in $State.Days.Values) {
-        if ($null -eq $day.ArchivedAt -and [string]::CompareOrdinal($day.Date, $date) -lt 0) {
-            $next.Days[$day.Date] = [pscustomobject]@{
-                Date = $day.Date; Tasks = $day.Tasks; Notes = $day.Notes; Blocks = $day.Blocks; ArchivedAt = $Now.ToString('o', $Invariant)
+    $today = if ($State.Days.ContainsKey($date)) { $State.Days[$date].PSObject.Copy() } else { New-PlannerDay $date }
+    $dueDays = $State.Days.Values | Where-Object {
+        $null -eq $_.ArchivedAt -and [string]::CompareOrdinal($_.Date, $date) -lt 0
+    } | Sort-Object Date
+    $taskIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($task in $today.Tasks) { [void]$taskIds.Add($task.Id) }
+    $carriedTasks = [Collections.Generic.List[object]]::new()
+    $carriedBlocks = [Collections.Generic.List[object]]::new()
+    $archivedAt = $Now.ToString('o', $Invariant)
+    foreach ($day in $dueDays) {
+        $archive = $day.PSObject.Copy()
+        $archive.ArchivedAt = $archivedAt
+        $next.Days[$day.Date] = $archive
+
+        foreach ($task in $day.Tasks) {
+            if (-not $task.IsCompleted -and $taskIds.Add($task.Id)) { $carriedTasks.Add($task) }
+        }
+        foreach ($block in $day.Blocks) {
+            $remaining = @($block.Subtasks | Where-Object { -not $_.IsCompleted })
+            if ($remaining.Count -gt 0) {
+                $carriedBlock = $block.PSObject.Copy()
+                $carriedBlock.Subtasks = $remaining
+                $carriedBlocks.Add($carriedBlock)
             }
         }
     }
-    if (-not $next.Days.ContainsKey($date)) { $next.Days.Add($date, (New-PlannerDay $date)) }
+    $today.Tasks = @($today.Tasks) + $carriedTasks.ToArray()
+    $today.Blocks = @($today.Blocks) + $carriedBlocks.ToArray()
+    $next.Days[$date] = $today
     $next.ActiveDate = $date
     Save-PlannerStore $Root $next
     $next
@@ -483,4 +642,4 @@ function Export-PlannerJournal {
     Write-PlannerText -Path $Path -Text $lines.ToString()
 }
 
-Export-ModuleMember -Function Open-PlannerStore, Invoke-PlannerChange, Get-PlannerDateKey, Write-PlannerText, Sync-PlannerDay, Get-PlannerCompletedTotal, Export-PlannerJournal, Set-PlannerBlock, Submit-PlannerBlock, Receive-PlannerBlock, New-PlannerFutureDay, Test-PlannerDayWritable
+Export-ModuleMember -Function Open-PlannerStore, Invoke-PlannerChange, Edit-PlannerTask, Move-PlannerTask, Get-PlannerDateKey, Write-PlannerText, Sync-PlannerDay, Get-PlannerCompletedTotal, Export-PlannerJournal, Set-PlannerBlock, Submit-PlannerBlock, Receive-PlannerBlock, New-PlannerFutureDay, Test-PlannerDayWritable, Assert-PlannerRecommendation, Get-PlannerRecommendationKeys, Add-PlannerRecommendations

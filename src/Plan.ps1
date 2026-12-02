@@ -8,6 +8,7 @@ if (-not $Verify) {
     if (-not $created) { $instanceMutex.Dispose(); exit 17 }
 }
 Import-Module (Join-Path $PSScriptRoot 'PlannerStore.psm1') -ErrorAction Stop
+$orcaPlanModule = Join-Path $PSScriptRoot 'OrcaPlan.psm1'
 $dataRoot = Join-Path $PSScriptRoot 'planner-data'
 $settingsPath = Join-Path $PSScriptRoot 'appearance.json'
 $legacyTasks = @(
@@ -59,7 +60,15 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
   <SolidColorBrush x:Key="Muted" Color="#ABA5BA"/><SolidColorBrush x:Key="Line" Color="#46404F"/>
   <SolidColorBrush x:Key="Soft" Color="#292532"/>
   <SolidColorBrush x:Key="UtilitySurface" Color="#24212D"/>
+  <SolidColorBrush x:Key="BlockSurface" Color="#A5181620"/>
+  <SolidColorBrush x:Key="BlockOutline" Color="#46EC4899"/>
+  <SolidColorBrush x:Key="DragSurface" Color="#D51B1821"/>
+  <SolidColorBrush x:Key="DragOutline" Color="#A8EC4899"/>
   <SolidColorBrush x:Key="OnAccent" Color="#141016"/>
+  <SolidColorBrush x:Key="PriorityUrgent" Color="#FFA6AD"/>
+  <SolidColorBrush x:Key="PriorityHigh" Color="#FFC390"/>
+  <SolidColorBrush x:Key="PriorityMedium" Color="#DEC1FC"/>
+  <SolidColorBrush x:Key="PriorityLow" Color="#B8D5C6"/>
   <!-- Lucide 0.468.0 paths, converted to WPF. See THIRD_PARTY_NOTICES.md. -->
   <StreamGeometry x:Key="IconSettings">M 12.22 2 h -.44 a 2 2 0 0 0 -2 2 v .18 a 2 2 0 0 1 -1 1.73 l -.43 .25 a 2 2 0 0 1 -2 0 l -.15 -.08 a 2 2 0 0 0 -2.73 .73 l -.22 .38 a 2 2 0 0 0 .73 2.73 l .15 .1 a 2 2 0 0 1 1 1.72 v .51 a 2 2 0 0 1 -1 1.74 l -.15 .09 a 2 2 0 0 0 -.73 2.73 l .22 .38 a 2 2 0 0 0 2.73 .73 l .15 -.08 a 2 2 0 0 1 2 0 l .43 .25 a 2 2 0 0 1 1 1.73 V 20 a 2 2 0 0 0 2 2 h .44 a 2 2 0 0 0 2 -2 v -.18 a 2 2 0 0 1 1 -1.73 l .43 -.25 a 2 2 0 0 1 2 0 l .15 .08 a 2 2 0 0 0 2.73 -.73 l .22 -.39 a 2 2 0 0 0 -.73 -2.73 l -.15 -.08 a 2 2 0 0 1 -1 -1.74 v -.5 a 2 2 0 0 1 1 -1.74 l .15 -.09 a 2 2 0 0 0 .73 -2.73 l -.22 -.38 a 2 2 0 0 0 -2.73 -.73 l -.15 .08 a 2 2 0 0 1 -2 0 l -.43 -.25 a 2 2 0 0 1 -1 -1.73 V 4 a 2 2 0 0 0 -2 -2 z M 9 12 A 3 3 0 1 1 15 12 A 3 3 0 1 1 9 12 Z</StreamGeometry>
   <StreamGeometry x:Key="IconPin">M 12 17 v 5 M 9 10.76 a 2 2 0 0 1 -1.11 1.79 l -1.78 .9 A 2 2 0 0 0 5 15.24 V 16 a 1 1 0 0 0 1 1 h 12 a 1 1 0 0 0 1 -1 v -.76 a 2 2 0 0 0 -1.11 -1.79 l -1.78 -.9 A 2 2 0 0 1 15 10.76 V 7 a 1 1 0 0 1 1 -1 2 2 0 0 0 0 -4 H 8 a 2 2 0 0 0 0 4 1 1 0 0 1 1 1 z</StreamGeometry>
@@ -73,6 +82,7 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
   <StreamGeometry x:Key="IconX">M 18 6 6 18 M 6 6 l 12 12</StreamGeometry>
   <StreamGeometry x:Key="IconArrowLeft">M 12 19 l -7 -7 7 -7 M 19 12 H 5</StreamGeometry>
   <StreamGeometry x:Key="IconTrash2">M 3 6 h 18 M 19 6 v 14 c 0 1 -1 2 -2 2 H 7 c -1 0 -2 -1 -2 -2 V 6 M 8 6 V 4 c 0 -1 1 -2 2 -2 h 4 c 1 0 2 1 2 2 v 2 M 10 11 L 10 17 M 14 11 L 14 17</StreamGeometry>
+  <StreamGeometry x:Key="IconPencil">M 16 4 l 4 4 M 3 21 l 1 -5 L 17 3 a 2.83 2.83 0 0 1 4 4 L 8 20 Z</StreamGeometry>
   <StreamGeometry x:Key="IconChevronDown">M 6 9 l 6 6 6 -6</StreamGeometry>
   <StreamGeometry x:Key="IconChevronRight">M 9 18 l 6 -6 -6 -6</StreamGeometry>
   <StreamGeometry x:Key="IconCheck">M 20 6 9 17 l -5 -5</StreamGeometry>
@@ -107,6 +117,22 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
   <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
    <Setter Property="Width" Value="33"/><Setter Property="Height" Value="33"/><Setter Property="Padding" Value="0"/>
    <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="ContentTemplate" Value="{StaticResource IconGlyph}"/>
+  </Style>
+  <Style x:Key="TaskDragGrip" TargetType="Thumb">
+   <Setter Property="Width" Value="24"/><Setter Property="MinHeight" Value="28"/>
+   <Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="Cursor" Value="{DynamicResource TaskGrabCursor}"/>
+   <Setter Property="Focusable" Value="True"/><Setter Property="IsTabStop" Value="False"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="Thumb">
+     <Border x:Name="Grip" Background="Transparent" CornerRadius="5">
+      <TextBlock Text="⠿" FontFamily="Segoe UI Symbol" FontSize="16" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource Soft}"/></Trigger>
+      <Trigger Property="IsDragging" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
   </Style>
   <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
    <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/><Setter Property="Background" Value="{DynamicResource Accent}"/>
@@ -214,7 +240,7 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
       <Button x:Name="CloseButton" Grid.Column="4" Style="{StaticResource IconButton}" Content="{StaticResource IconX}" Width="27" ToolTip="Закрити" AutomationProperties.Name="Закрити вікно"/>
      </Grid>
      <Grid x:Name="DayToolbar" Grid.Row="1" Margin="0,0,0,8">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <TextBlock x:Name="DateLabel" Text="Сьогодні" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,5,0"/>
       <Button x:Name="TodayButton" HorizontalAlignment="Left" Visibility="Collapsed" Padding="8,5" AutomationProperties.Name="До сьогоднішнього планера">
        <StackPanel Orientation="Horizontal">
@@ -227,7 +253,8 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
        <Button x:Name="BackToCalendar" Style="{StaticResource IconButton}" Content="{StaticResource IconArrowLeft}" ToolTip="До календаря" AutomationProperties.Name="До календаря" Visibility="Collapsed"/>
        <Button x:Name="JournalButton" Style="{StaticResource IconButton}" Content="{StaticResource IconDownload}" ToolTip="Завантажити історію задач (JSONL)" AutomationProperties.Name="Завантажити історію задач" Visibility="Collapsed"/>
       </StackPanel>
-      <Button x:Name="AddButton" Grid.Column="2" Style="{StaticResource PrimaryButton}" MinHeight="34" ToolTip="Додати до сьогоднішнього планера" AutomationProperties.Name="Додати задачу, нотатку або блок">
+      <Button x:Name="CheckTasksButton" Grid.Column="2" Content="Перевірити задачі" FontSize="12" Margin="0,0,6,0" MinHeight="34" ToolTip="Запросити пропозиції від агента Orca"/>
+      <Button x:Name="AddButton" Grid.Column="3" Style="{StaticResource PrimaryButton}" MinHeight="34" ToolTip="Додати до сьогоднішнього планера" AutomationProperties.Name="Додати задачу, нотатку або блок">
        <StackPanel Orientation="Horizontal">
         <ContentControl Content="{StaticResource IconPlus}" ContentTemplate="{StaticResource IconGlyph}" Margin="0,0,6,0" Focusable="False"/>
         <TextBlock Text="Додати" VerticalAlignment="Center"/>
@@ -250,6 +277,23 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
        </StackPanel>
       </StackPanel>
      </ScrollViewer>
+     <Grid x:Name="RecommendationsPanel" Grid.Row="2" Visibility="Collapsed">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <DockPanel Margin="0,0,0,7">
+       <Button x:Name="RecommendationsRefresh" DockPanel.Dock="Right" Content="Оновити" FontSize="12" Margin="6,0,0,0"/>
+       <Button x:Name="RecommendationsBack" DockPanel.Dock="Left" Content="← Сьогодні" FontSize="12" HorizontalAlignment="Left" Margin="0,0,6,0"/>
+       <ProgressBar x:Name="RecommendationsProgress" Height="3" VerticalAlignment="Center" IsIndeterminate="True" Visibility="Collapsed" Foreground="{DynamicResource Accent}"/>
+      </DockPanel>
+      <TextBlock x:Name="RecommendationsNotice" Grid.Row="1" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,5"/>
+      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,7,0">
+       <StackPanel x:Name="RecommendationsList"/>
+      </ScrollViewer>
+      <Grid Grid.Row="3" Margin="0,7,0,0">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <TextBlock x:Name="RecommendationsCount" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,5,0"/>
+       <Button x:Name="RecommendationsAdd" Grid.Column="1" Content="Додати на сьогодні" Style="{StaticResource PrimaryButton}" FontSize="12" IsEnabled="False"/>
+      </Grid>
+     </Grid>
      <Grid x:Name="CalendarPanel" Grid.Row="2" Visibility="Collapsed">
       <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
       <DockPanel>
@@ -348,6 +392,8 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
 </Window>
 '@
 $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+$window.Resources['TaskGrabCursor'] = [Windows.Input.Cursor]::new((Join-Path $PSScriptRoot 'assets\grab.cur'), $true)
+$window.Resources['TaskGrabbingCursor'] = [Windows.Input.Cursor]::new((Join-Path $PSScriptRoot 'assets\grabbing.cur'), $true)
 foreach ($name in @('Glass','Paper','ThemeButton','SettingsButton','MinimizeButton','CloseButton','DragHeader','MoveHandle','TaskScale','Tasks','TaskScroll','SettingsPanel','AccentButton','CanvasButton','AccentValue','CanvasValue','RoundedToggle','SettingsDone','Progress','ProgressBar','KeepOnTop','SaveStatus','DateLabel','DayLabel','TaskCount','TaskList','EmptyDay','AddButton','AddMenu','AddTaskType','AddNoteType','NotesSection','NotesList','NoteEditorPanel','EditorTitle','NoteInput','NoteError','NoteCancel','NoteSave')) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
@@ -358,13 +404,26 @@ foreach ($name in @('BackgroundLayer','BackgroundPhoto','BackgroundChoose','Back
     Set-Variable -Name $name -Value $window.FindName($name)
 }
 $AddBlockType = $window.FindName('AddBlockType')
+foreach ($name in @('CheckTasksButton','RecommendationsPanel','RecommendationsBack','RecommendationsRefresh','RecommendationsProgress','RecommendationsNotice','RecommendationsList','RecommendationsCount','RecommendationsAdd')) {
+    Set-Variable -Name $name -Value $window.FindName($name)
+}
 $BlockList = $window.FindName('BlockList')
 $UtilityBar = $window.FindName('UtilityBar')
 $culture=[cultureinfo]::GetCultureInfo('uk-UA')
 $script:editorAction = 'create_note'
-$script:editorBlock = $null
+$script:editorTarget = $null
 $script:editorDate = $script:planner.ActiveDate
 $script:currentView = 'today'
+$script:taskDrag = $null
+$script:orcaPlanJob = $null
+$script:orcaPlanResult = $null
+$script:orcaPlanError = $null
+$script:orcaPlanRunner = {
+    param($modulePath, $date, $keys)
+    $ErrorActionPreference = 'Stop'
+    Import-Module $modulePath -ErrorAction Stop
+    Get-OrcaDailyPlan $date $keys
+}
 $script:settingsReturn = 'today'
 $script:archiveDate = ''
 $script:futureDate = ''
@@ -373,6 +432,12 @@ $script:pendingBlur = $null
 $script:loadingBlur = $false
 $blurTimer = [Windows.Threading.DispatcherTimer]::new()
 $blurTimer.Interval = [TimeSpan]::FromMilliseconds(320)
+$orcaPlanTimer = [Windows.Threading.DispatcherTimer]::new()
+$orcaPlanTimer.Interval = [TimeSpan]::FromMilliseconds(250)
+$orcaPlanTimer.Add_Tick({ Complete-OrcaPlan })
+$taskDragTimer = [Windows.Threading.DispatcherTimer]::new()
+$taskDragTimer.Interval = [TimeSpan]::FromMilliseconds(20)
+$taskDragTimer.Add_Tick({ Update-TaskDragScroll })
 function Brush([string]$hex) { return [Windows.Media.BrushConverter]::new().ConvertFromString($hex) }
 function Update-Progress($day) {
     $items = @(Get-DayTasks $day)
@@ -420,8 +485,26 @@ function New-IconGlyph([string]$name) {
     $glyph.Margin = [Windows.Thickness]::new(0,0,4,0)
     $glyph
 }
+function New-PriorityBadge([string]$priority) {
+    $icon, $label, $color = switch ($priority) {
+        urgent { '◆', 'Терміновий', 'PriorityUrgent' }
+        high { '▲', 'Високий', 'PriorityHigh' }
+        medium { '■', 'Середній', 'PriorityMedium' }
+        low { '▼', 'Низький', 'PriorityLow' }
+    }
+    $badge = [Windows.Controls.TextBlock]::new()
+    $badge.Text = $icon
+    $badge.FontSize = 12
+    $badge.VerticalAlignment = 'Top'
+    $badge.Margin = [Windows.Thickness]::new(0,2,6,0)
+    $badge.ToolTip = $label
+    $badge.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, $color)
+    [Windows.Automation.AutomationProperties]::SetName($badge, "Пріоритет: $label")
+    $badge
+}
 function New-TaskRow($task, $target, [bool]$editable) {
         $row = [Windows.Controls.DockPanel]::new()
+        $row.Tag = $target
         if ($editable) {
             $delete = [Windows.Controls.Button]::new()
             $delete.Style = $window.Resources['IconButton']
@@ -437,12 +520,58 @@ function New-TaskRow($task, $target, [bool]$editable) {
             })
             [void]$row.Children.Add($delete)
         }
+        if ($editable -and $target.Date -ceq $script:planner.ActiveDate -and $script:currentView -eq 'today') {
+            $grip = [Windows.Controls.Primitives.Thumb]::new()
+            $grip.Style = $window.Resources['TaskDragGrip']
+            $grip.Tag = $row
+            $grip.ToolTip = if ($target.BlockId) { 'Перетягнути підзадачу' } else { 'Перетягнути задачу' }
+            [Windows.Automation.AutomationProperties]::SetName($grip, "$($grip.ToolTip): $($task.Text)")
+            [Windows.Controls.DockPanel]::SetDock($grip, 'Left')
+            $grip.Add_DragStarted({
+                param($sender)
+                Start-TaskDrag $sender ([Windows.Input.Mouse]::GetPosition($sender.Tag.Parent).Y)
+            })
+            $grip.Add_DragDelta({
+                if ($script:taskDrag) { Update-TaskDrag ([Windows.Input.Mouse]::GetPosition($script:taskDrag.List).Y) }
+            })
+            $grip.Add_DragCompleted({
+                param($sender, $eventArgs)
+                if (-not $script:taskDrag) { return }
+                $point = [Windows.Input.Mouse]::GetPosition($script:taskDrag.List)
+                $inViewport = Test-TaskDragBounds $script:taskDrag.Viewport ([Windows.Input.Mouse]::GetPosition($script:taskDrag.Viewport))
+                $valid = -not $eventArgs.Canceled -and $inViewport -and (Test-TaskDragListBounds $script:taskDrag $point)
+                Complete-TaskDrag $valid $point.Y
+            })
+            [void]$row.Children.Add($grip)
+        }
+        if ($editable) {
+            $edit = [Windows.Controls.Button]::new()
+            $edit.Style = $window.Resources['IconButton']
+            $edit.Content = $window.Resources['IconPencil']; $edit.Width = 28; $edit.Height = 28
+            $edit.Padding = [Windows.Thickness]::new(0); $edit.Margin = [Windows.Thickness]::new(5,0,0,0)
+            $edit.ToolTip = if ($target.BlockId) { 'Редагувати підзадачу' } else { 'Редагувати задачу' }
+            $edit.Tag = $target
+            [Windows.Automation.AutomationProperties]::SetName($edit, "$($edit.ToolTip): $($task.Text)")
+            [Windows.Controls.DockPanel]::SetDock($edit, 'Right')
+            $edit.Add_Click({ param($sender) Show-Editor 'edit_task' $sender.Tag })
+            [void]$row.Children.Add($edit)
+        }
         $box = [Windows.Controls.CheckBox]::new()
         $box.IsChecked = $task.IsCompleted; $box.Tag = $target
         $label = [Windows.Controls.TextBlock]::new()
         $label.Text = $task.Text; $label.TextWrapping = 'Wrap'
-        $box.Content = $label
-        [Windows.Automation.AutomationProperties]::SetName($box, $task.Text)
+        if ($task.Recommendation) {
+            $content = [Windows.Controls.DockPanel]::new()
+            $badge = New-PriorityBadge $task.Recommendation.Priority
+            $badge.ToolTip = "$($badge.ToolTip) · $($task.Recommendation.Project)`n$($task.Recommendation.Reason)`n$($task.Recommendation.Source)"
+            [void]$content.Children.Add($badge)
+            [void]$content.Children.Add($label)
+            $box.Content = $content
+            [Windows.Automation.AutomationProperties]::SetName($box, "$($task.Text). $([Windows.Automation.AutomationProperties]::GetName($badge))")
+        } else {
+            $box.Content = $label
+            [Windows.Automation.AutomationProperties]::SetName($box, $task.Text)
+        }
         if ($editable -and $target.Date -ceq $script:planner.ActiveDate) {
             $box.Add_Click({ param($sender)
                 if ($sender.Tag.BlockId) {
@@ -465,7 +594,9 @@ function New-TaskRow($task, $target, [bool]$editable) {
 }
 function New-BlockCard($block, [string]$dayDate, [bool]$editable) {
     $card = [Windows.Controls.Border]::new()
-    $card.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, 'Soft')
+    $card.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, 'BlockSurface')
+    $card.SetResourceReference([Windows.Controls.Border]::BorderBrushProperty, 'BlockOutline')
+    $card.BorderThickness = [Windows.Thickness]::new(1)
     $card.CornerRadius = [Windows.CornerRadius]::new(9)
     $card.Margin = [Windows.Thickness]::new(0,5,0,5)
     $card.Padding = [Windows.Thickness]::new(8)
@@ -538,7 +669,139 @@ function New-BlockCard($block, [string]$dayDate, [bool]$editable) {
     [void]$contents.Children.Add($body)
     $card
 }
+function Animate-TaskOffset($row, [double]$offset) {
+    $transform = $row.RenderTransform
+    $from = $transform.Y
+    $transform.BeginAnimation([Windows.Media.TranslateTransform]::YProperty, $null)
+    $transform.Y = $offset
+    if ([math]::Abs($from - $offset) -lt 0.5 -or -not [Windows.SystemParameters]::ClientAreaAnimation) { return }
+    $motion = [Windows.Media.Animation.DoubleAnimation]::new($from, $offset, [Windows.Duration]::new([TimeSpan]::FromMilliseconds(130)))
+    $ease = [Windows.Media.Animation.CubicEase]::new()
+    $ease.EasingMode = 'EaseOut'
+    $motion.EasingFunction = $ease
+    $motion.FillBehavior = 'Stop'
+    $transform.BeginAnimation([Windows.Media.TranslateTransform]::YProperty, $motion)
+}
+function Test-TaskDragBounds($control, [Windows.Point]$point) {
+    $point.X -ge 0 -and $point.X -le $control.ActualWidth -and
+        $point.Y -ge 0 -and $point.Y -le $control.ActualHeight
+}
+function Test-TaskDragListBounds($drag, [Windows.Point]$point) {
+    $last = $drag.Rows.Count - 1
+    (Test-TaskDragBounds $drag.List $point) -and
+        $point.Y -ge $drag.Tops[0] -and $point.Y -le ($drag.Tops[$last] + $drag.Rows[$last].ActualHeight)
+}
+function New-TaskDragSurface($row) {
+    $bounds = [Windows.Rect]::new(0.5, 0.5, [math]::Max(0, $row.ActualWidth - 1), [math]::Max(0, $row.ActualHeight - 1))
+    $geometry = [Windows.Media.RectangleGeometry]::new($bounds, 7, 7)
+    $pen = [Windows.Media.Pen]::new($window.Resources['DragOutline'], 1)
+    $drawing = [Windows.Media.GeometryDrawing]::new($window.Resources['DragSurface'], $pen, $geometry)
+    [Windows.Media.DrawingBrush]::new($drawing)
+}
+function Start-TaskDrag($grip, [double]$pointerY) {
+    if ($script:taskDrag -or $script:currentView -ne 'today') { return }
+    $row = $grip.Tag
+    $list = $row.Parent
+    if ($list -isnot [Windows.Controls.StackPanel]) { return }
+    $rows = @($list.Children | Where-Object { $_ -is [Windows.Controls.DockPanel] })
+    $from = [Array]::IndexOf($rows, $row)
+    if ($rows.Count -lt 2 -or $from -lt 0 -or $row.ActualHeight -le 0) { return }
+    $tops = @(foreach ($item in $rows) {
+        $item.RenderTransform = [Windows.Media.TranslateTransform]::new()
+        $item.TranslatePoint([Windows.Point]::new(0,0), $list).Y
+    })
+    $viewport = $TaskScroll.Template.FindName('PART_ScrollContentPresenter', $TaskScroll)
+    if (-not $viewport) { $viewport = $TaskScroll }
+    $script:taskDrag = @{
+        Rows = $rows; Tops = $tops; Row = $row; Grip = $grip; Viewport = $viewport; List = $list
+        From = $from; To = $from; StartY = $pointerY; Height = $row.ActualHeight; Background = $row.Background
+        Cursor = [Windows.Input.Mouse]::OverrideCursor
+    }
+    $row.Background = New-TaskDragSurface $row
+    [Windows.Input.Mouse]::OverrideCursor = $window.Resources['TaskGrabbingCursor']
+    [Windows.Controls.Panel]::SetZIndex($row, 1)
+    [void]$grip.Focus()
+    $taskDragTimer.Start()
+}
+function Update-TaskDrag([double]$pointerY) {
+    $drag = $script:taskDrag
+    if (-not $drag) { return }
+    $drag.Row.RenderTransform.Y = $pointerY - $drag.StartY
+    $to = 0
+    for ($i = 0; $i -lt $drag.Rows.Count; $i++) {
+        if ($i -ne $drag.From -and $pointerY -gt $drag.Tops[$i] + $drag.Rows[$i].ActualHeight / 2) { $to++ }
+    }
+    if ($to -eq $drag.To) { return }
+    $drag.To = $to
+    for ($i = 0; $i -lt $drag.Rows.Count; $i++) {
+        if ($i -eq $drag.From) { continue }
+        $offset = if ($i -ge $to -and $i -lt $drag.From) { $drag.Height }
+            elseif ($i -gt $drag.From -and $i -le $to) { -$drag.Height } else { 0 }
+        Animate-TaskOffset $drag.Rows[$i] $offset
+    }
+}
+function Get-TaskDragScrollStep([double]$y, [double]$height) {
+    $edge = [math]::Min(48, $height / 3)
+    if ($edge -le 0) { return 0 }
+    if ($y -lt $edge) { return -18 * ($edge - $y) / $edge }
+    if ($y -gt $height - $edge) { return 18 * ($y - $height + $edge) / $edge }
+    0
+}
+function Update-TaskDragScroll($point = $null, $listPoint = $null) {
+    $drag = $script:taskDrag
+    if (-not $drag) { return }
+    if ($null -eq $point) { $point = [Windows.Input.Mouse]::GetPosition($drag.Viewport) }
+    if ($null -eq $listPoint) { $listPoint = [Windows.Input.Mouse]::GetPosition($drag.List) }
+    if ((Test-TaskDragBounds $drag.Viewport $point) -and (Test-TaskDragListBounds $drag $listPoint)) {
+        $step = Get-TaskDragScrollStep $point.Y $drag.Viewport.ActualHeight
+        if ($step) { $TaskScroll.ScrollToVerticalOffset($TaskScroll.VerticalOffset + $step) }
+    }
+    Update-TaskDrag $listPoint.Y
+}
+function Stop-TaskDrag {
+    $drag = $script:taskDrag
+    if (-not $drag) { return }
+    $script:taskDrag = $null
+    $taskDragTimer.Stop()
+    [Windows.Input.Mouse]::OverrideCursor = $drag.Cursor
+    $drag.Row.Background = $drag.Background
+    [Windows.Controls.Panel]::SetZIndex($drag.Row, 0)
+    if ($drag.Grip.IsDragging) { $drag.Grip.CancelDrag() }
+    foreach ($row in $drag.Rows) { Animate-TaskOffset $row 0 }
+}
+function Complete-TaskDrag([bool]$valid, [double]$pointerY) {
+    if (-not $script:taskDrag) { return }
+    if (-not $valid) { Stop-TaskDrag; return }
+    Update-TaskDrag $pointerY
+    $drag = $script:taskDrag
+    $list = $drag.List
+    $before = @(foreach ($row in $drag.Rows) { $row.TranslatePoint([Windows.Point]::new(0,0), $list).Y })
+    Stop-TaskDrag
+    if ($drag.From -eq $drag.To) { return }
+    $now = Get-PlannerNow
+    if ((Sync-ActiveDay $now) -ne 'ready' -or $script:currentView -ne 'today' -or
+        -not $list.IsVisible -or $list.Children.IndexOf($drag.Row) -ne $drag.From) { return }
+    try {
+        $state = Move-PlannerTask -Root $dataRoot -State $script:planner -Date $drag.Row.Tag.Date -Now $now -TaskId $drag.Row.Tag.Id -Index $drag.To -BlockId $drag.Row.Tag.BlockId
+        if ([object]::ReferenceEquals($state, $script:planner)) { return }
+        $script:planner = $state
+    } catch {
+        $SaveStatus.Text = 'Не вдалося зберегти порядок задач.'
+        return
+    }
+    foreach ($row in $drag.Rows) { $row.RenderTransform = [Windows.Media.TranslateTransform]::new() }
+    $list.Children.RemoveAt($drag.From)
+    $list.Children.Insert($drag.To, $drag.Row)
+    $list.UpdateLayout()
+    for ($i = 0; $i -lt $drag.Rows.Count; $i++) {
+        $row = $drag.Rows[$i]
+        $row.RenderTransform.Y = $before[$i] - $row.TranslatePoint([Windows.Point]::new(0,0), $list).Y
+        Animate-TaskOffset $row 0
+    }
+    $SaveStatus.Text = 'Порядок задач збережено'
+}
 function Render-Day($day, [bool]$editable = $true) {
+    Stop-TaskDrag
     $date = Convert-PlannerDate $day.Date
     $DayLabel.Text = $culture.TextInfo.ToTitleCase($date.ToString('dddd', $culture))
     $DateLabel.Text = $date.ToString('d MMMM yyyy', $culture)
@@ -657,6 +920,7 @@ function Save-Journal([scriptblock]$choosePath = {
     } catch { $SaveStatus.Text = 'Не вдалося зберегти історію задач. Перевір обрану папку й назву файла.' }
 }
 function Show-PlannerView([string]$view) {
+    Stop-TaskDrag
     if ($script:currentView -eq 'settings' -and $view -ne 'settings' -and -not (Save-PendingBlur)) { return }
     if ($view -eq 'future') {
         if ($script:futureDate -ceq $script:planner.ActiveDate) { $view = 'today' }
@@ -678,6 +942,9 @@ function Show-PlannerView([string]$view) {
     $CalendarPanel.Visibility = if ($view -eq 'calendar') { 'Visible' } else { 'Collapsed' }
     $SettingsPanel.Visibility = if ($view -eq 'settings') { 'Visible' } else { 'Collapsed' }
     $NoteEditorPanel.Visibility = if ($view -eq 'editor') { 'Visible' } else { 'Collapsed' }
+    $CheckTasksButton.Visibility = if ($view -eq 'today') { 'Visible' } else { 'Collapsed' }
+    $RecommendationsPanel.Visibility = if ($view -eq 'recommendations') { 'Visible' } else { 'Collapsed' }
+    $AddButton.Visibility = if ($view -eq 'recommendations') { 'Collapsed' } else { 'Visible' }
     $AddButton.IsEnabled = $view -ne 'editor'
     $AddButton.ToolTip = if ($view -eq 'future') { 'Додати до запланованого дня' } else { 'Додати до сьогоднішнього планера' }
     $BackToCalendar.Visibility = if ($view -in @('archive', 'future')) { 'Visible' } else { 'Collapsed' }
@@ -691,6 +958,10 @@ function Show-PlannerView([string]$view) {
         }
         calendar { $DayLabel.Text = 'Календар'; Render-Calendar }
         settings { $DayLabel.Text = 'Налаштування'; $DateLabel.Text = 'Оформлення планера' }
+        recommendations {
+            $DayLabel.Text = 'Задачі на сьогодні'
+            $DateLabel.Text = 'Пропозиції Orca'
+        }
         editor {
             $day = $script:planner.Days[$script:editorDate]
             $date = Convert-PlannerDate $day.Date
@@ -700,6 +971,123 @@ function Show-PlannerView([string]$view) {
             [void]$NoteInput.Focus()
         }
     }
+}
+function Update-OrcaPlanSelection {
+    $boxes = @($RecommendationsList.Children | Where-Object { $_ -is [Windows.Controls.CheckBox] })
+    $selected = @($boxes | Where-Object { $_.IsChecked -eq $true }).Count
+    $alreadyAdded = @(Get-PlannerRecommendationKeys $script:planner $script:planner.ActiveDate).Count
+    $remaining = [Math]::Max(0, 5 - $alreadyAdded)
+    foreach ($box in $boxes) { $box.IsEnabled = $box.IsChecked -eq $true -or $selected -lt $remaining }
+    $RecommendationsCount.Text = if ($remaining -eq 0) { 'На сьогодні вже додано 5 із 5' }
+        elseif ($boxes.Count) { "Вибрано $selected із $remaining" } else { '' }
+    $RecommendationsAdd.IsEnabled = $selected -gt 0 -and $selected -le $remaining
+}
+function Render-OrcaPlan {
+    $RecommendationsList.Children.Clear()
+    $loading = $null -ne $script:orcaPlanJob
+    $RecommendationsProgress.Visibility = if ($loading) { 'Visible' } else { 'Collapsed' }
+    $RecommendationsRefresh.IsEnabled = -not $loading
+    $plan = $script:orcaPlanResult
+    $notice = if ($loading) { 'Orca переглядає проєкти й готує задачі на сьогодні…' }
+        elseif ($script:orcaPlanError) { $script:orcaPlanError }
+        elseif ($plan -and $plan.Date -ceq $script:planner.ActiveDate) {
+            $keys = @(Get-PlannerRecommendationKeys $script:planner $plan.Date)
+            foreach ($item in $plan.Items) {
+                if ($item.Key -in $keys) { continue }
+                $box = [Windows.Controls.CheckBox]::new()
+                $box.Tag = $item
+                $row = [Windows.Controls.DockPanel]::new()
+                $badge = New-PriorityBadge $item.Priority
+                [void]$row.Children.Add($badge)
+                $details = [Windows.Controls.StackPanel]::new()
+                foreach ($text in @($item.Title, $item.Reason, "$($item.Project) · $($item.Source)")) {
+                    $line = [Windows.Controls.TextBlock]::new()
+                    $line.Text = $text
+                    $line.TextWrapping = 'Wrap'
+                    if ($details.Children.Count -eq 0) { $line.FontWeight = 'SemiBold' }
+                    else {
+                        $line.FontSize = 11
+                        $line.Margin = [Windows.Thickness]::new(0,3,0,0)
+                        $line.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Muted')
+                    }
+                    [void]$details.Children.Add($line)
+                }
+                [void]$row.Children.Add($details)
+                $box.Content = $row
+                $box.Margin = [Windows.Thickness]::new(0,0,0,7)
+                [Windows.Automation.AutomationProperties]::SetName($box, "$($item.Title). $($item.Project). $([Windows.Automation.AutomationProperties]::GetName($badge))")
+                $box.Add_Checked({ Update-OrcaPlanSelection })
+                $box.Add_Unchecked({ Update-OrcaPlanSelection })
+                [void]$RecommendationsList.Children.Add($box)
+            }
+            $messages = @()
+            if (-not $RecommendationsList.Children.Count) { $messages += 'Немає рекомендацій на сьогодні.' }
+            if ($plan.UnavailableProjects.Count) { $messages += ('Не вдалося перевірити: ' + ($plan.UnavailableProjects -join ', ') + '.') }
+            if ($plan.SkippedCount) { $messages += "Пропущено пропозицій через формат: $($plan.SkippedCount)." }
+            $messages -join ' '
+        } else { 'Запроси актуальні задачі на сьогодні.' }
+    $RecommendationsNotice.Text = $notice
+    $RecommendationsNotice.Visibility = if ($notice) { 'Visible' } else { 'Collapsed' }
+    Update-OrcaPlanSelection
+}
+function Start-OrcaPlan {
+    if ($script:orcaPlanJob) { return }
+    $date = $script:planner.ActiveDate
+    $script:orcaPlanResult = $null
+    $script:orcaPlanError = $null
+    $worker = [PowerShell]::Create()
+    try {
+        [void]$worker.AddScript($script:orcaPlanRunner.ToString()).AddArgument($orcaPlanModule).AddArgument($date).
+            AddArgument(@(Get-PlannerRecommendationKeys $script:planner $date))
+        $script:orcaPlanJob = @{ Worker = $worker; Operation = $worker.BeginInvoke(); Date = $date }
+        $orcaPlanTimer.Start()
+    } catch {
+        $worker.Dispose()
+        $script:orcaPlanError = 'Не вдалося запустити перевірку Orca. Спробуй ще раз.'
+    }
+    Render-OrcaPlan
+}
+function Complete-OrcaPlan {
+    $job = $script:orcaPlanJob
+    if (-not $job -or -not $job.Operation.IsCompleted) { return }
+    $orcaPlanTimer.Stop()
+    $script:orcaPlanJob = $null
+    try {
+        $result = @($job.Worker.EndInvoke($job.Operation))
+        if ($job.Worker.Streams.Error.Count) { throw $job.Worker.Streams.Error[0] }
+        if ($job.Date -cne (Get-PlannerDateKey (Get-PlannerNow))) {
+            $script:orcaPlanError = 'Почався новий день. Онови пропозиції для нього.'
+        } elseif ($result.Count -eq 1 -and $result[0].Date -ceq $job.Date) {
+            $script:orcaPlanResult = $result[0]
+        } else { $script:orcaPlanError = 'Orca не повернула список задач. Спробуй ще раз.' }
+    } catch {
+        $errorRecord = $job.Worker.Streams.Error | Select-Object -Last 1
+        $script:orcaPlanError = if ($errorRecord) { $errorRecord.Exception.Message } else { $_.Exception.GetBaseException().Message }
+    } finally { $job.Worker.Dispose() }
+    if ($script:currentView -eq 'recommendations') { Render-OrcaPlan }
+}
+function Open-OrcaPlan([bool]$refresh = $false) {
+    if ((Sync-ActiveDay) -eq 'blocked') { return }
+    Show-PlannerView 'recommendations'
+    if (-not $script:orcaPlanJob -and ($refresh -or $script:orcaPlanResult.Date -cne $script:planner.ActiveDate)) { Start-OrcaPlan }
+    else { Render-OrcaPlan }
+    [void]$RecommendationsBack.Focus()
+}
+function Save-OrcaPlanSelection {
+    $now = Get-PlannerNow
+    if ((Sync-ActiveDay $now) -ne 'ready' -or $script:orcaPlanResult.Date -cne $script:planner.ActiveDate) { return }
+    $selected = @($RecommendationsList.Children | Where-Object { $_.IsChecked -eq $true } | ForEach-Object { $_.Tag })
+    if (-not $selected.Count) { return }
+    try {
+        $script:planner = Add-PlannerRecommendations -Root $dataRoot -State $script:planner -Date $script:orcaPlanResult.Date -Now $now -Items $selected
+    } catch {
+        if ($Verify) { throw }
+        $RecommendationsNotice.Text = 'Не вдалося додати вибране. Перевір доступ до папки планера та спробуй ще раз.'
+        $RecommendationsNotice.Visibility = 'Visible'
+        return
+    }
+    Show-PlannerView 'today'
+    $SaveStatus.Text = "Додано задач Orca: $($selected.Count)"
 }
 function Sync-ActiveDay([DateTimeOffset]$now = (Get-PlannerNow)) {
     $date = Get-PlannerDateKey $now
@@ -722,19 +1110,30 @@ function Sync-ActiveDay([DateTimeOffset]$now = (Get-PlannerNow)) {
     }
     $script:clockProblem = ''
     if ([string]::CompareOrdinal($script:editorDate, $date) -lt 0) {
-        $script:editorDate = $date
-        if ($NoteInput.Text) { $NoteError.Text = 'Настав новий день. Чернетку буде додано до дати, показаної вище.' }
-        if ($script:editorAction -eq 'add_subtask') {
-            $script:editorAction = 'create_task'
-            $script:editorBlock = $null
-            $EditorTitle.Text = 'Нова задача'
-            $NoteInput.MaxLength = 10000
-            $NoteInput.AcceptsReturn = $true
-            $NoteError.Text = 'Блок в архіві. Чернетку можна зберегти як задачу нового дня.'
+        if ($script:editorAction -eq 'edit_task' -and $script:editorTarget) {
+            if (Find-EditorTask $script:planner.Days[$date] $script:editorTarget) {
+                $script:editorDate = $date
+                $NoteError.Text = 'Задачу перенесено на новий день. Зміни буде збережено в плані на сьогодні.'
+            } else {
+                $NoteSave.IsEnabled = $false
+                $NoteError.Text = 'Задача залишилася в архіві. Текст чернетки можна скопіювати.'
+            }
+        } else {
+            $script:editorDate = $date
+            if ($NoteInput.Text) { $NoteError.Text = 'Настав новий день. Чернетку буде додано до дати, показаної вище.' }
+            if ($script:editorAction -eq 'add_subtask' -and $script:planner.Days[$date].Blocks.Id -cnotcontains $script:editorTarget.BlockId) {
+                $script:editorAction = 'create_task'
+                $script:editorTarget = $null
+                $EditorTitle.Text = 'Нова задача'
+                $NoteInput.MaxLength = 10000
+                $NoteInput.AcceptsReturn = $true
+                $NoteError.Text = 'Блок в архіві. Чернетку можна зберегти як задачу нового дня.'
+            }
         }
     }
     if ($script:currentView -in @('editor', 'calendar', 'future', 'today')) { Show-PlannerView $script:currentView }
-    $SaveStatus.Text = 'Попередній день додано до календаря'
+    if ($script:currentView -eq 'recommendations') { Show-PlannerView 'today' }
+    $SaveStatus.Text = 'План на сьогодні оновлено'
     return 'changed'
 }
 function Change-TaskRow([string]$action, $target, $box = $null) {
@@ -780,30 +1179,52 @@ function Change-BlockRow([string]$action, $target, $box = $null) {
         return $false
     }
 }
+function Find-EditorTask($day, $target) {
+    $tasks = $day.Tasks
+    if ($target.BlockId) {
+        $block = $day.Blocks | Where-Object Id -CEQ $target.BlockId | Select-Object -First 1
+        $tasks = $block.Subtasks
+    }
+    $tasks | Where-Object Id -CEQ $target.Id | Select-Object -First 1
+}
 function Show-Editor([string]$action, $target = $null) {
     $now = Get-PlannerNow
     if ((Sync-ActiveDay $now) -eq 'blocked') { return }
     $date = if ($target) { $target.Date } elseif ($script:currentView -eq 'future') { $script:futureDate } else { $script:planner.ActiveDate }
     if (-not (Test-PlannerDayWritable $script:planner $date $now)) { return }
-    if ($date -cne $script:editorDate -or $action -ne $script:editorAction -or $target.BlockId -cne $script:editorBlock.BlockId) { $NoteInput.Clear() }
+    $sameEditor = $date -ceq $script:editorDate -and $action -eq $script:editorAction -and
+        $target.BlockId -ceq $script:editorTarget.BlockId -and $target.Id -ceq $script:editorTarget.Id
+    if ($action -eq 'edit_task') {
+        $task = Find-EditorTask $script:planner.Days[$date] $target
+        if ($null -eq $task) { return }
+        if (-not $sameEditor) {
+            $NoteInput.Text = $task.Text
+            $NoteInput.CaretIndex = $NoteInput.Text.Length
+        }
+    } elseif (-not $sameEditor) {
+        $NoteInput.Clear()
+    }
     $script:editorAction = $action
-    $script:editorBlock = $target
+    $script:editorTarget = $target
     $script:editorDate = $date
     $EditorTitle.Text = switch ($action) {
         create_task { 'Нова задача' }
+        edit_task { if ($target.BlockId) { 'Редагувати підзадачу' } else { 'Редагувати задачу' } }
         create_block { 'Новий блок' }
         add_subtask { 'Нова підзадача' }
         default { 'Нова нотатка' }
     }
-    $NoteInput.MaxLength = switch ($action) { create_block { 160 }; add_subtask { 1000 }; default { 10000 } }
+    $NoteInput.MaxLength = if ($action -eq 'create_block') { 160 } elseif ($target.BlockId) { 1000 } else { 10000 }
     $NoteInput.AcceptsReturn = $action -ne 'create_block'
     $NoteInput.ToolTip = 'Введи текст'
+    $NoteSave.IsEnabled = $true
     $NoteError.Text = ''
     Show-PlannerView 'editor'
 }
 function Close-Editor {
     $NoteInput.Clear(); $NoteError.Text = ''
-    if ($script:editorDate -ceq $script:planner.ActiveDate) { Show-PlannerView 'today' }
+    if ($script:editorAction -eq 'edit_task') { $script:editorTarget = $null }
+    if ([string]::CompareOrdinal($script:editorDate, $script:planner.ActiveDate) -le 0) { Show-PlannerView 'today' }
     else {
         $script:futureDate = $script:editorDate
         Show-PlannerView 'future'
@@ -811,13 +1232,16 @@ function Close-Editor {
 }
 function Save-Editor {
     $now = Get-PlannerNow
-    if ((Sync-ActiveDay $now) -ne 'ready') { return }
+    if ((Sync-ActiveDay $now) -ne 'ready' -or -not $NoteSave.IsEnabled) { return }
     $value = $NoteInput.Text.Trim()
     if ([string]::IsNullOrWhiteSpace($value)) { $NoteError.Text = 'Спершу введи текст.'; return }
     try {
-        if ($script:editorAction -in @('create_block', 'add_subtask')) {
+        if ($script:editorAction -eq 'edit_task') {
+            $script:planner = Edit-PlannerTask -Root $dataRoot -State $script:planner -Date $script:editorDate -Now $now `
+                -TaskId $script:editorTarget.Id -BlockId $script:editorTarget.BlockId -Text $value
+        } elseif ($script:editorAction -in @('create_block', 'add_subtask')) {
             $action = if ($script:editorAction -eq 'create_block') { 'create' } else { 'add' }
-            $script:planner = Set-PlannerBlock -Root $dataRoot -State $script:planner -Date $script:editorDate -Now $now -Action $action -Text $value -BlockId $script:editorBlock.BlockId
+            $script:planner = Set-PlannerBlock -Root $dataRoot -State $script:planner -Date $script:editorDate -Now $now -Action $action -Text $value -BlockId $script:editorTarget.BlockId
         } else {
             $script:planner = Invoke-PlannerChange -Root $dataRoot -State $script:planner -ExpectedDate $script:editorDate -Action $script:editorAction -Text $value -Now $now
         }
@@ -962,6 +1386,11 @@ function Get-ContrastForeground([Windows.Media.Color]$color) {
     $luminance = 0.2126 * $linear[0] + 0.7152 * $linear[1] + 0.0722 * $linear[2]
     if ($luminance -gt 0.179) { '#000000' } else { '#FFFFFF' }
 }
+function New-ThemeLayer([Windows.Media.Color]$color, [double]$shade, [byte]$alpha) {
+    $tone = [Windows.Media.Color]::FromArgb($alpha,
+        [byte]($color.R * $shade), [byte]($color.G * $shade), [byte]($color.B * $shade))
+    [Windows.Media.SolidColorBrush]::new($tone)
+}
 function Apply-Appearance {
     $canvasHex = if ($script:prefs.Theme -eq 'Dark') { $script:prefs.DarkCanvas } else { $script:prefs.LightCanvas }
     $canvasColor = [Windows.Media.ColorConverter]::ConvertFromString($canvasHex)
@@ -969,16 +1398,24 @@ function Apply-Appearance {
     $window.Resources['Canvas'] = Brush $canvasHex
     $window.Resources['Accent'] = Brush $script:prefs.Accent
     $accentColor = [Windows.Media.ColorConverter]::ConvertFromString($script:prefs.Accent)
+    $window.Resources['BlockSurface'] = New-ThemeLayer $canvasColor 0.84 $(if ($bright) { 214 } else { 176 })
+    $window.Resources['BlockOutline'] = New-ThemeLayer $accentColor 1 62
+    $window.Resources['DragSurface'] = New-ThemeLayer $canvasColor 0.81 $(if ($bright) { 238 } else { 220 })
+    $window.Resources['DragOutline'] = New-ThemeLayer $accentColor 1 154
     $accentInk = Brush (Get-ContrastForeground $accentColor)
     $window.Resources['Tick'] = $accentInk
     $window.Resources['OnAccent'] = $accentInk
     if ($bright) {
         $window.Resources['Ink'] = Brush '#24202D'; $window.Resources['Muted'] = Brush '#746A80'; $window.Resources['Line'] = Brush '#C5BBCE'; $window.Resources['Soft'] = Brush '#EAE5F0'
         $window.Resources['UtilitySurface'] = Brush '#EFEAF4'
+        $window.Resources['PriorityUrgent'] = Brush '#A32E43'; $window.Resources['PriorityHigh'] = Brush '#904211'
+        $window.Resources['PriorityMedium'] = Brush '#694095'; $window.Resources['PriorityLow'] = Brush '#32674D'
         if ($BackgroundPhoto.Source) { $window.Resources['Muted'] = Brush '#494153'; $window.Resources['Line'] = Brush '#6A6075' }
     } else {
         $window.Resources['Ink'] = Brush '#F5F0FA'; $window.Resources['Muted'] = Brush '#B0A5BC'; $window.Resources['Line'] = Brush '#64576F'; $window.Resources['Soft'] = Brush '#302936'
         $window.Resources['UtilitySurface'] = Brush '#24212D'
+        $window.Resources['PriorityUrgent'] = Brush '#FFA6AD'; $window.Resources['PriorityHigh'] = Brush '#FFC390'
+        $window.Resources['PriorityMedium'] = Brush '#DEC1FC'; $window.Resources['PriorityLow'] = Brush '#B8D5C6'
         if ($BackgroundPhoto.Source) { $window.Resources['Muted'] = Brush '#DED6E7'; $window.Resources['Line'] = Brush '#AEA1BB' }
     }
     $gradient = [Windows.Media.LinearGradientBrush]::new()
@@ -1030,6 +1467,10 @@ $PlanDateMenu.Add_PreviewKeyDown({
     if ($eventArgs.Key -eq 'Escape') { $PlanDateMenu.IsOpen = $false; [void]$PlanButton.Focus(); $eventArgs.Handled = $true }
 })
 $JournalButton.Add_Click({ Save-Journal })
+$CheckTasksButton.Add_Click({ Open-OrcaPlan })
+$RecommendationsRefresh.Add_Click({ Open-OrcaPlan $true })
+$RecommendationsBack.Add_Click({ Show-PlannerView 'today'; [void]$CheckTasksButton.Focus() })
+$RecommendationsAdd.Add_Click({ Save-OrcaPlanSelection })
 $AddButton.Add_Click({ $AddMenu.IsOpen = -not $AddMenu.IsOpen; if ($AddMenu.IsOpen) { [void]$AddTaskType.Focus() } })
 $AddMenu.Add_KeyDown({ param($sender, $eventArgs) if ($eventArgs.Key -eq 'Escape') { $AddMenu.IsOpen = $false; [void]$AddButton.Focus() } })
 $AddTaskType.Add_Click({ $AddMenu.IsOpen = $false; Show-Editor 'create_task' })
@@ -1054,6 +1495,13 @@ $BlurSlider.Add_ValueChanged({
 $blurTimer.Add_Tick({ [void](Save-PendingBlur) })
 $Paper.Add_SizeChanged({ Update-BackgroundBounds })
 $window.Add_Closing({ param($sender, $eventArgs) if (-not (Save-PendingBlur)) { $eventArgs.Cancel = $true } })
+$window.Add_PreviewKeyDown({
+    param($sender, $eventArgs)
+    if ($script:taskDrag -and $eventArgs.Key -eq 'Escape') {
+        Stop-TaskDrag
+        $eventArgs.Handled = $true
+    }
+})
 $AccentButton.Add_Click({ Choose-Color $true }); $CanvasButton.Add_Click({ Choose-Color $false })
 $RoundedToggle.Add_Click({ $script:prefs.Rounded = $RoundedToggle.IsChecked -eq $true; Apply-Appearance; Save-Preferences })
 $KeepOnTop.Add_Click({ $script:prefs.Topmost = $KeepOnTop.IsChecked -eq $true; Apply-Appearance; Save-Preferences })
@@ -1109,7 +1557,7 @@ if ($Verify) {
     $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     if ($TaskList.Children.Count -ne 1) { throw "Task creation failed: $($NoteError.Text)" }
     $taskId = $script:planner.Days[$date].Tasks[0].Id
-    $box = $TaskList.Children[0].Children[1]
+    $box = $TaskList.Children[0].Children[3]
     $box.IsChecked = $true; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     if ($ProgressBar.Value -ne 1 -or $ProgressBar.Maximum -ne 1) { throw 'Task progress failed.' }
     $reloaded = Open-PlannerStore -Root $dataRoot -Now (Get-PlannerNow)
@@ -1188,7 +1636,7 @@ if ($Verify) {
     foreach ($title in @('Архівна задача А', 'Архівна задача Б')) {
         $AddTaskType.RaiseEvent([Windows.RoutedEventArgs]::new($click)); $NoteInput.Text = $title
         $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
-        $box = $TaskList.Children[$TaskList.Children.Count - 1].Children[1]
+        $box = $TaskList.Children[$TaskList.Children.Count - 1].Children[3]
         $box.IsChecked = $true; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     }
     $staleRow = $box
@@ -1209,7 +1657,7 @@ if ($Verify) {
     $staleRow.IsChecked = $false; $staleRow.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     if ((Get-PlannerCompletedTotal $script:planner) -ne 2 -or (Sync-ActiveDay) -ne 'ready' -or $script:planner.Days.Count -ne 2) { throw 'Rollover was not idempotent.' }
     $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
-    $box = $TaskList.Children[0].Children[1]
+    $box = $TaskList.Children[0].Children[3]
     $box.IsChecked = $true; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     if ((Get-PlannerCompletedTotal $script:planner) -ne 3) { throw 'Completed total must include current day.' }
     $box.IsChecked = $false; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
@@ -1240,7 +1688,7 @@ if ($Verify) {
 
     $AddTaskType.RaiseEvent([Windows.RoutedEventArgs]::new($click)); $NoteInput.Text = 'Видалена виконана задача'
     $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
-    $box = $TaskList.Children[0].Children[1]
+    $box = $TaskList.Children[0].Children[3]
     $box.IsChecked = $true; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $deletedId = $box.Tag.Id
     if ((Get-PlannerCompletedTotal $script:planner) -ne 4) { throw 'Completed current task did not increase total.' }
@@ -1386,7 +1834,19 @@ if ($Verify) {
         $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     }
     $body = $BlockList.Children[0].Child.Children[1]
-    $box = $body.Children[0].Children[1]
+    $subtaskGrip = $body.Children[0].Children[1]
+    $window.UpdateLayout()
+    Start-TaskDrag $subtaskGrip 12
+    $draggedSubtask = $script:taskDrag.Row
+    if (-not $script:taskDrag -or
+        $subtaskGrip.Cursor -ne $window.Resources['TaskGrabCursor'] -or
+        [Windows.Input.Mouse]::OverrideCursor -ne $window.Resources['TaskGrabbingCursor'] -or
+        $draggedSubtask.Background.Drawing.Brush -ne $window.Resources['DragSurface'] -or
+        $draggedSubtask.Background.Drawing.Pen.Brush -ne $window.Resources['DragOutline']) {
+        throw 'A dragged subtask did not use the hand cursor and theme outline.'
+    }
+    Stop-TaskDrag
+    $box = $body.Children[0].Children[3]
     $box.IsChecked = $true
     $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $header = $BlockList.Children[0].Child.Children[0]
@@ -1398,7 +1858,7 @@ if ($Verify) {
     }
     $toggle.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $body = $toggle.Tag.Body
-    $box = $body.Children[0].Children[1]
+    $box = $body.Children[0].Children[3]
     $box.IsChecked = $false
     $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $BlockList.Children[0].Child.Children[1].Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
@@ -1450,8 +1910,14 @@ if ($Verify) {
     Update-PlannerInbox
     $window.Show()
     $newDate = $script:planner.ActiveDate
-    if ($script:planner.Days[$newDate].Blocks[0].Id -ne 'verify-closed' -or $script:planner.Days[$newDate].Tasks.Count -ne 0 -or
-        $script:planner.Days[$active].Blocks[0].Id -ne $importId -or (Get-PlannerCompletedTotal $script:planner) -ne 4) { throw 'Startup inbox or archive failed.' }
+    $resumedDay = $script:planner.Days[$newDate]
+    $archivedImport = $script:planner.Days[$active].Blocks[0]
+    if (($resumedDay.Blocks.Id -join ',') -cne "$importId,verify-closed" -or
+        $resumedDay.Tasks.Count -ne 1 -or $resumedDay.Tasks[0].Id -ne $script:planner.Days[$active].Tasks[0].Id -or
+        $archivedImport.Id -ne $importId -or $archivedImport.Subtasks.Count -ne 2 -or
+        $resumedDay.Blocks[0].Subtasks.Count -ne 1 -or $resumedDay.Blocks[0].Subtasks[0].Id -ne $archivedImport.Subtasks[1].Id -or
+        (Get-PlannerCompletedTotal $script:planner) -ne 4) { throw 'Startup did not carry the original open tasks alongside the queued block.' }
+    $script:planner = Open-PlannerStore -Root $dataRoot -Now $script:testNow
     $CalendarButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $archivedCard = $CalendarCards.Children[0]
     if ($archivedCard.Content.Children[2].Text -notmatch 'Імпортований блок.*1/2') { throw 'Calendar thumbnail omitted the block.' }
@@ -1462,21 +1928,31 @@ if ($Verify) {
     $archivedBlock.Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
     if ($archivedBlock.Children[1].Visibility -ne 'Collapsed') { throw 'Archive block cannot collapse.' }
     Show-PlannerView 'today'
-    $BlockList.Children[0].Child.Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $BlockList.Children[1].Child.Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $null = Submit-VerifyBlock
     Update-PlannerInbox
-    if ($script:planner.Days[$newDate].Blocks.Count -ne 0) { throw 'Deleted ID was accepted again.' }
+    if ($script:planner.Days[$newDate].Blocks.Count -ne 1) { throw 'Deleted ID was accepted again.' }
     $fixture = Join-Path $PSScriptRoot 'block-fixture.json'
     $null = Submit-VerifyBlock
     Update-PlannerInbox
-    if ($script:planner.Days[$newDate].Blocks.Count -ne 0) { throw 'Earlier day ID was accepted again.' }
+    if ($script:planner.Days[$newDate].Blocks.Count -ne 1) { throw 'Earlier day ID was accepted again.' }
+    $carriedBox = $BlockList.Children[0].Child.Children[1].Children[0].Children[3]
+    $carriedBox.IsChecked = $true; $carriedBox.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ((Get-PlannerCompletedTotal $script:planner) -ne 5 -or $script:planner.Days[$active].Blocks[0].Subtasks[1].IsCompleted) {
+        throw 'Completing a carried subtask did not update the total independently of the archive.'
+    }
+    $BlockList.Children[0].Child.Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $TaskList.Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $invalidFixture = Join-Path $PSScriptRoot 'bad-block.json'
     Write-PlannerText $invalidFixture '{"Id":"bad","Title":"Bad","Subtasks":[{"Text":"bad","IsCompleted":"false"}]}'
     $invalidResult = Start-Process -FilePath $psExe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $importer + '" -File "' + $invalidFixture + '"') -WindowStyle Hidden -Wait -PassThru -RedirectStandardError (Join-Path $PSScriptRoot 'bad-block.log')
     if ($invalidResult.ExitCode -eq 0 -or (Test-Path -LiteralPath (Join-Path $dataRoot 'block-inbox\block-bad.json'))) { throw 'Invalid block data was queued.' }
     Export-PlannerJournal -State $script:planner -Path $journalPath
     $subtaskJournal = @(Get-Content -LiteralPath $journalPath -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object BlockId -EQ $importId)
-    if ($subtaskJournal.Count -ne 3 -or $subtaskJournal[1].Type -ne 'completed') { throw 'Subtask JSONL export failed.' }
+    if (($subtaskJournal.Type -join ',') -cne 'created,completed,created,completed,deleted' -or
+        $subtaskJournal[3].TaskId -ne $subtaskJournal[2].TaskId -or $subtaskJournal[3].PlanDate -ne $newDate) {
+        throw 'Subtask JSONL export failed across rollover.'
+    }
 
     $window.Width = 340; $window.Height = 420
     foreach ($key in ($window.Resources.Keys | Where-Object { $window.Resources[$_] -is [Windows.Media.StreamGeometry] })) {
@@ -1536,11 +2012,28 @@ if ($Verify) {
     $body.Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $NoteInput.Text = 'Запланована підзадача'
     $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $futureEdits = @(
+        @{ Subtask = $false; Before = 'Запланована задача'; After = 'Уточнена запланована задача' }
+        @{ Subtask = $true; Before = 'Запланована підзадача'; After = 'Уточнена запланована підзадача' }
+    )
+    foreach ($edit in $futureEdits) {
+        $row = if ($edit.Subtask) { $BlockList.Children[0].Child.Children[1].Children[0] } else { $TaskList.Children[0] }
+        $row.Children[1].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+        if ($script:currentView -ne 'editor' -or $script:editorDate -ne $plannedDate -or $NoteInput.Text -cne $edit.Before) {
+            throw 'Future task editor did not open the selected task.'
+        }
+        $NoteInput.Text = $edit.After
+        $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+        if ($script:currentView -ne 'future') { throw 'Editing did not return to the future plan.' }
+    }
     $futureTask = $script:planner.Days[$plannedDate].Tasks[0]
     $plannedBlock = $script:planner.Days[$plannedDate].Blocks[0]
     $futureSubtask = $plannedBlock.Subtasks[0]
-    $subtaskBox = $BlockList.Children[0].Child.Children[1].Children[0].Children[1]
-    if ($TaskList.Children[0].Children[1].IsEnabled -or $subtaskBox.IsEnabled -or
+    $futureSaved = (Open-PlannerStore -Root $dataRoot -Now $script:testNow).Days[$plannedDate]
+    if ($futureSaved.Tasks[0].Text -cne $futureEdits[0].After -or $futureSaved.Blocks[0].Subtasks[0].Text -cne $futureEdits[1].After -or
+        $script:planner.Events[-1].BlockId -cne $plannedBlock.Id) { throw 'Future task and subtask edits did not persist.' }
+    $subtaskBox = $BlockList.Children[0].Child.Children[1].Children[0].Children[2]
+    if ($TaskList.Children[0].Children[2].IsEnabled -or $subtaskBox.IsEnabled -or
         $script:planner.Days[$plannedDate].Notes[0].Text -ne 'Запланована нотатка' -or $script:planner.Days[$newDate].Tasks.Count -ne 0) {
         throw 'Future edits or locked checkboxes failed.'
     }
@@ -1568,16 +2061,16 @@ if ($Verify) {
     Show-PlannerView 'today'
     $script:testNow = [DateTimeOffset]::new($script:testNow.Date.AddDays(1), $script:testNow.Offset)
     Update-PlannerInbox
-    if ($script:planner.ActiveDate -ne $plannedDate -or $TaskList.Children.Count -ne 2 -or -not $TaskList.Children[0].Children[1].IsEnabled -or
+    if ($script:planner.ActiveDate -ne $plannedDate -or $TaskList.Children.Count -ne 2 -or -not $TaskList.Children[0].Children[3].IsEnabled -or
         $script:planner.Days[$plannedDate].Tasks[0].Id -ne $futureTask.Id) { throw 'Planned tasks did not appear on the home screen on their date.' }
-    $box = $TaskList.Children[0].Children[1]
+    $box = $TaskList.Children[0].Children[3]
     $box.IsChecked = $true; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
-    $subtaskBox = $BlockList.Children[0].Child.Children[1].Children[0].Children[1]
+    $subtaskBox = $BlockList.Children[0].Child.Children[1].Children[0].Children[3]
     $subtaskBox.IsChecked = $true; $subtaskBox.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $AddTaskType.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $NoteInput.Text = 'Додано в сам день'
     $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
-    $box = $TaskList.Children[2].Children[1]
+    $box = $TaskList.Children[2].Children[3]
     $box.IsChecked = $true; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $script:testNow = $script:testNow.AddDays(2)
     $script:planner = Open-PlannerStore -Root $dataRoot -Now $script:testNow
@@ -1585,12 +2078,15 @@ if ($Verify) {
     Show-PlannerView 'calendar'
     $archivedPlan = $script:planner.Days[$plannedDate]
     $skippedPlan = $script:planner.Days[$skippedDate]
+    $resumedDay = $script:planner.Days[$script:planner.ActiveDate]
     if ($FutureCalendarCards.Children.Count -ne 0 -or $CalendarCards.Children[0].Tag -ne $skippedDate -or
         -not $skippedPlan.ArchivedAt -or $skippedPlan.Tasks[0].IsCompleted -or -not $archivedPlan.ArchivedAt -or
         ($archivedPlan.Tasks.IsCompleted -join ',') -ne 'True,False,True' -or -not $archivedPlan.Blocks[0].Subtasks[0].IsCompleted -or
         $CalendarCards.Children[1].Content.Children[1].Text -ne '3 із 4 виконано') { throw 'Planned and same-day work did not archive with actual completion.' }
+    if (($resumedDay.Tasks.Id -join ',') -cne (@($archivedPlan.Tasks[1].Id, $skippedPlan.Tasks[0].Id) -join ',') -or
+        $resumedDay.Notes.Count -or $resumedDay.Blocks.Count) { throw 'Missed days did not carry only unfinished work.' }
     $script:planner = Open-PlannerStore -Root $dataRoot -Now $script:testNow
-    if (@($script:planner.Events | Where-Object { $_.TaskId -eq $futureTask.Id -and $_.PlanDate -eq $plannedDate }).Count -ne 2) {
+    if ((($script:planner.Events | Where-Object { $_.TaskId -eq $futureTask.Id -and $_.PlanDate -eq $plannedDate }).Type -join ',') -ne 'created,edited,completed') {
         throw 'Planned task activity lost or duplicated its history.'
     }
 
@@ -1672,6 +2168,247 @@ if ($Verify) {
         -not (Get-ChildItem -LiteralPath (Join-Path $dataRoot 'block-inbox') -Filter 'block-dated-expired*.rejected') -or
         $script:planner.Days[$datedFuture].Blocks.Count -ne 2) { throw 'Elapsed dated request was moved instead of rejected.' }
 
+    Import-Module $orcaPlanModule -ErrorAction Stop
+    $orcaDate = $script:planner.ActiveDate
+    $orcaRequest = 'verify-test'
+    $orcaFixture = Join-Path $PSScriptRoot 'orca-verify.json'
+    $orcaItems = @(foreach ($i in 1..8) {
+        [pscustomobject]@{
+            key = "linear:app-$i"; title = "Перевірити крок $i"; project = 'Demo App'
+            priority = @('low','urgent','high','medium')[$i % 4]; reason = 'Можна завершити сьогодні'
+            source = "APP-$i"
+        }
+    })
+    $orcaItems[0].key = 'linear:app- 1'
+    $orcaItems += [pscustomobject]@{ key = 'invalid@@key'; project = 'Demo App' }
+    $orcaPayload = [pscustomobject]@{ requestId = $orcaRequest; date = $orcaDate; unavailableProjects = @('Demo Platform'); items = $orcaItems }
+    Write-PlannerText $orcaFixture (ConvertTo-Json -InputObject $orcaPayload -Depth 4)
+    $invalidPlan = $false
+    try { [void](ConvertFrom-OrcaDailyPlan ([IO.File]::ReadAllText($orcaFixture)) 'wrong-request' $orcaDate @('Demo App','Demo Platform')) } catch { $invalidPlan = $true }
+    if (-not $invalidPlan) { throw 'Orca accepted a response from another request.' }
+    $script:orcaPlanRunner = { throw 'Orca verification access failure' }
+    function Complete-VerifyOrcaPlan {
+        if (-not $script:orcaPlanJob.Operation.AsyncWaitHandle.WaitOne(10000)) { throw 'Orca verification worker timed out.' }
+        Complete-OrcaPlan
+    }
+    Show-PlannerView 'today'
+    $CheckTasksButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($script:currentView -ne 'recommendations' -or $RecommendationsAdd.IsEnabled -or
+        $RecommendationsRefresh.IsEnabled -or $RecommendationsProgress.Visibility -ne 'Visible') { throw 'Orca loading view did not render.' }
+    Complete-VerifyOrcaPlan
+    if ($RecommendationsNotice.Text -notmatch 'verification access failure' -or -not $RecommendationsRefresh.IsEnabled) { throw 'Orca failure did not allow a retry.' }
+    $script:orcaPlanRunner = {
+        param($modulePath, $date, $keys)
+        Import-Module $modulePath -ErrorAction Stop
+        $fixture = Join-Path (Split-Path $modulePath -Parent) 'orca-verify.json'
+        ConvertFrom-OrcaDailyPlan ([IO.File]::ReadAllText($fixture)) 'verify-test' $date @('Demo App','Demo Platform')
+    }
+    $RecommendationsRefresh.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    Complete-VerifyOrcaPlan
+    if ($RecommendationsList.Children.Count -ne 8 -or $RecommendationsList.Children[0].Tag.Priority -ne 'urgent' -or
+        $RecommendationsList.Children[0].Tag.Key -ne 'linear:app-1' -or $RecommendationsList.Children[7].Tag.Priority -ne 'low' -or
+        $RecommendationsNotice.Text -notmatch 'Demo Platform' -or $RecommendationsNotice.Text -notmatch 'Пропущено' -or
+        @($RecommendationsList.Children | Where-Object IsChecked).Count -or $RecommendationsAdd.IsEnabled) {
+        throw "Unexpected Orca picker state. Rows: $($RecommendationsList.Children.Count). Notice: $($RecommendationsNotice.Text). Confirm enabled: $($RecommendationsAdd.IsEnabled)."
+    }
+    $null = $RecommendationsList.Children[0].IsChecked = $true
+    $null = $RecommendationsList.Children[2].IsChecked = $true
+    $null = $RecommendationsList.Children[4].IsChecked = $true
+    $firstSelected = $RecommendationsList.Children[0].Tag
+    $RecommendationsAdd.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    $savedOrca = @($script:planner.Days[$orcaDate].Tasks | Where-Object Origin -EQ 'orca')
+    $priorityRows = @($TaskList.Children | ForEach-Object { $_.Children } | Where-Object { $_ -is [Windows.Controls.CheckBox] -and $_.Content -is [Windows.Controls.DockPanel] })
+    if ($script:currentView -ne 'today' -or $savedOrca.Count -ne 3 -or $savedOrca[0].Recommendation.Key -ne $firstSelected.Key -or $priorityRows.Count -ne 3) {
+        throw "The Orca selection did not render on today. View: $($script:currentView). Saved: $($savedOrca.Count). Priority rows: $($priorityRows.Count)."
+    }
+    $duplicateRejected = $false
+    try {
+        [void](Add-PlannerRecommendations -Root $dataRoot -State $script:planner -Date $orcaDate -Now $script:testNow -Items @($firstSelected))
+    } catch { $duplicateRejected = $_.Exception.Message -match 'already been added' }
+    if (-not $duplicateRejected) { throw 'The store accepted a duplicate Orca recommendation.' }
+    Change-TaskRow 'complete_task' @{ Id = $savedOrca[0].Id; Date = $orcaDate }
+    $originalOrca = $savedOrca[0]
+    $editRow = $TaskList.Children | Where-Object { $_.Tag.Id -ceq $originalOrca.Id }
+    $editButton = $editRow.Children[2]
+    $editButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:currentView -ne 'editor' -or $NoteInput.Text -cne $originalOrca.Text) { throw 'The pencil did not open a prefilled editor.' }
+    $NoteInput.Text = '  '
+    $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if (-not $NoteError.Text -or $script:currentView -ne 'editor') { throw 'A blank edit was accepted.' }
+    $NoteCancel.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    ($TaskList.Children | Where-Object { $_.Tag.Id -ceq $originalOrca.Id }).Children[2].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($NoteInput.Text -cne $originalOrca.Text) { throw 'Cancel changed the task or kept the cancelled edit.' }
+    $eventCountBeforeEdit = $script:planner.Events.Count
+    $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:planner.Events.Count -ne $eventCountBeforeEdit) { throw 'Saving identical text created a journal event.' }
+    ($TaskList.Children | Where-Object { $_.Tag.Id -ceq $originalOrca.Id }).Children[2].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $editedOrcaText = "Уточнена задача Orca`nДругий рядок"
+    $NoteInput.Text = $editedOrcaText
+    $lock = [IO.File]::Open((Join-Path $dataRoot 'state.json'), 'Open', 'Read', 'Read')
+    try {
+        $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+        if (-not $NoteError.Text -or $NoteInput.Text -cne $editedOrcaText -or $script:planner.Events.Count -ne $eventCountBeforeEdit) {
+            throw "A failed edit lost its draft or mutated state. Error shown: $([bool]$NoteError.Text). Draft matches: $($NoteInput.Text -ceq $editedOrcaText). Event count: $($script:planner.Events.Count)/$eventCountBeforeEdit."
+        }
+    } finally { $lock.Dispose() }
+    $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $savedOrca = @((Open-PlannerStore -Root $dataRoot -Now $script:testNow).Days[$orcaDate].Tasks | Where-Object Origin -EQ 'orca')
+    $editEvent = $script:planner.Events[-1]
+    if ($script:currentView -ne 'today' -or $savedOrca[0].Text -cne $editedOrcaText -or -not $savedOrca[0].IsCompleted -or
+        $savedOrca[0].Id -cne $originalOrca.Id -or $savedOrca[0].CreatedAt -cne $originalOrca.CreatedAt -or
+        $savedOrca[0].Recommendation.Priority -ne 'urgent' -or $savedOrca[0].Recommendation.Key -cne $firstSelected.Key -or
+        $editEvent.Type -cne 'edited' -or $editEvent.PreviousText -cne $originalOrca.Text -or $editEvent.Text -cne $editedOrcaText -or
+        $editEvent.NewState -cne 'completed' -or $editEvent.RecommendationKey -cne $firstSelected.Key) { throw 'Editing did not preserve task metadata and history.' }
+    Open-OrcaPlan
+    if ($RecommendationsList.Children.Count -ne 5) { throw 'Already added tasks were offered again.' }
+    $RecommendationsList.Children[0].IsChecked = $true
+    $RecommendationsList.Children[2].IsChecked = $true
+    if ($RecommendationsList.Children[1].IsEnabled -or -not $RecommendationsAdd.IsEnabled) { throw 'Picker did not enforce remaining capacity.' }
+    Save-OrcaPlanSelection
+    if (@(Get-PlannerRecommendationKeys $script:planner $orcaDate).Count -ne 5) { throw 'The store did not count all Orca selections for today.' }
+    Change-TaskRow 'delete_task' @{ Id = $savedOrca[0].Id; Date = $orcaDate }
+    Open-OrcaPlan
+    if (@($RecommendationsList.Children | Where-Object IsEnabled).Count -or $RecommendationsAdd.IsEnabled) { throw 'The daily Orca limit reset after deletion.' }
+    $limitRejected = $false
+    try {
+        [void](Add-PlannerRecommendations -Root $dataRoot -State $script:planner -Date $orcaDate -Now $script:testNow -Items @($RecommendationsList.Children[0].Tag))
+    } catch { $limitRejected = $_.Exception.Message -match 'daily limit' }
+    if (-not $limitRejected) { throw 'The Orca daily limit is missing from the store.' }
+    $script:testNow = $script:testNow.AddDays(1)
+    Save-OrcaPlanSelection
+    if ($script:currentView -ne 'today' -or @(Get-PlannerRecommendationKeys $script:planner $script:planner.ActiveDate).Count) { throw 'The recommendation selection leaked into the next day.' }
+    $script:orcaPlanResult = [pscustomobject]@{ Date = $script:planner.ActiveDate; Items = @(); UnavailableProjects = @() }
+    Open-OrcaPlan
+    if ($RecommendationsList.Children.Count -or $RecommendationsAdd.IsEnabled -or $RecommendationsNotice.Text -notmatch 'Немає рекомендацій') { throw 'The empty recommendation state is missing.' }
+    $script:orcaPlanResult.Items = @($firstSelected)
+    Open-OrcaPlan
+    if ($RecommendationsList.Children.Count -ne 1 -or $RecommendationsList.Children[0].IsChecked -or $RecommendationsAdd.IsEnabled) {
+        throw 'A single recommendation must still require the user to choose it.'
+    }
+    $RecommendationsList.Children[0].IsChecked = $true
+    if (-not $RecommendationsAdd.IsEnabled) { throw 'The user could not choose the only recommendation.' }
+
+    Save-OrcaPlanSelection
+    $dragDate = $script:planner.ActiveDate
+    foreach ($i in 1..10) {
+        $taskText = "Тестова задача $i " + ('з довгим заголовком для перевірки перенесення та прокрутки. ' * 2)
+        $script:planner = Invoke-PlannerChange -Root $dataRoot -State $script:planner -ExpectedDate $dragDate -Action create_task -Now $script:testNow -Text $taskText
+    }
+    $initialOrder = @($script:planner.Days[$dragDate].Tasks.Id)
+    $draggedPriority = $script:planner.Days[$dragDate].Tasks[0].Recommendation.Priority
+    $lastIndex = $initialOrder.Count - 1
+    $script:planner = Invoke-PlannerChange -Root $dataRoot -State $script:planner -ExpectedDate $dragDate -Action complete_task -Now $script:testNow -TaskId $initialOrder[1]
+    $initialEventCount = $script:planner.Events.Count
+    Show-PlannerView 'today'
+    $window.Width = 340; $window.Height = 420; $window.UpdateLayout()
+    $grip = $TaskList.Children[0].Children[1]
+    Start-TaskDrag $grip 12
+    if (-not $script:taskDrag -or -not $taskDragTimer.IsEnabled) { throw 'Today task handle did not start the drag.' }
+    $viewport = $script:taskDrag.Viewport
+    $atBottom = [Windows.Point]::new(20, $viewport.ActualHeight - 2)
+    Update-TaskDragScroll $atBottom ($viewport.TranslatePoint($atBottom, $TaskList))
+    $window.UpdateLayout()
+    if ($TaskScroll.VerticalOffset -le 0 -or (Get-TaskDragScrollStep 6 $viewport.ActualHeight) -ge 0 -or
+        (Get-TaskDragScrollStep ($viewport.ActualHeight / 2) $viewport.ActualHeight) -ne 0) { throw 'Drag edge scrolling failed.' }
+    $lastY = $TaskList.ActualHeight - 1
+    Update-TaskDrag $lastY
+    if ($script:taskDrag.To -ne $lastIndex -or $script:taskDrag.Row.RenderTransform.Y -le 0 -or
+        $TaskList.Children[1].RenderTransform.GetAnimationBaseValue([Windows.Media.TranslateTransform]::YProperty) -ge 0) {
+        throw 'Dragging down did not move the row and open a gap.'
+    }
+    Complete-TaskDrag $true $lastY
+    $order = @($script:planner.Days[$dragDate].Tasks.Id)
+    if (($order -join ',') -cne ((@($initialOrder[1..$lastIndex]) + $initialOrder[0]) -join ',') -or
+        $TaskList.Children[$lastIndex].Tag.Id -cne $initialOrder[0] -or $taskDragTimer.IsEnabled) { throw 'Dropping at the end did not update the stored and rendered order.' }
+
+    Start-TaskDrag $TaskList.Children[$lastIndex].Children[1] $lastY
+    $middleY = $script:taskDrag.Tops[3] + 1
+    Complete-TaskDrag $true $middleY
+    if ($script:planner.Days[$dragDate].Tasks[3].Id -cne $initialOrder[0]) { throw 'Dropping in the middle failed.' }
+    Start-TaskDrag $TaskList.Children[3].Children[1] $middleY
+    Complete-TaskDrag $true 1
+    $loaded = Open-PlannerStore -Root $dataRoot -Now $script:testNow
+    if (($loaded.Days[$dragDate].Tasks.Id -join ',') -cne ($initialOrder -join ',') -or
+        -not $loaded.Days[$dragDate].Tasks[1].IsCompleted -or
+        $loaded.Days[$dragDate].Tasks[0].Recommendation.Priority -ne $draggedPriority -or
+        $loaded.Events.Count -ne $initialEventCount) { throw 'Dropping at the start did not persist the order and metadata.' }
+
+    Start-TaskDrag $TaskList.Children[0].Children[1] 12
+    Update-TaskDrag $lastY
+    $outside = [Windows.Point]::new(-1, $lastY)
+    Complete-TaskDrag (Test-TaskDragBounds $TaskList $outside) $lastY
+    if ($script:taskDrag -or ($script:planner.Days[$dragDate].Tasks.Id -join ',') -cne ($initialOrder -join ',')) { throw 'An outside drop changed the order.' }
+    $grip = $TaskList.Children[0].Children[1]
+    Start-TaskDrag $grip 12
+    Update-TaskDrag $lastY
+    $escape = [Windows.Input.KeyEventArgs]::new([Windows.Input.Keyboard]::PrimaryDevice, [Windows.PresentationSource]::FromVisual($grip), [Environment]::TickCount, [Windows.Input.Key]::Escape)
+    $escape.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
+    $grip.RaiseEvent($escape)
+    if (-not $escape.Handled -or $script:taskDrag -or $taskDragTimer.IsEnabled -or
+        ($script:planner.Days[$dragDate].Tasks.Id -join ',') -cne ($initialOrder -join ',')) { throw 'Escape did not cancel the drag.' }
+
+    Start-TaskDrag $TaskList.Children[0].Children[1] 12
+    $script:testNow = $script:testNow.AddDays(1)
+    Complete-TaskDrag $true $lastY
+    $script:archiveDate = $dragDate
+    Show-PlannerView 'archive'
+    if ($TaskList.Children[0].Children.Count -ne 1 -or $script:taskDrag -or
+        ($script:planner.Days[$dragDate].Tasks.Id -join ',') -cne ($initialOrder -join ',')) { throw 'Rollover during a drag changed the archived tasks.' }
+
+    $carriedDate = $script:planner.ActiveDate
+    $script:planner = Open-PlannerStore -Root $dataRoot -Now $script:testNow
+    Show-PlannerView 'today'
+    $expectedCarry = @($initialOrder | Where-Object { $_ -cne $initialOrder[1] })
+    if (($script:planner.Days[$carriedDate].Tasks.Id -join ',') -cne ($expectedCarry -join ',') -or
+        $TaskList.Children.Count -ne $expectedCarry.Count -or $script:planner.Events.Count -ne $initialEventCount) {
+        throw 'Rollover did not preserve the open task IDs, order and journal after reopening.'
+    }
+    $completedBeforeCarry = Get-PlannerCompletedTotal $script:planner
+    $box = $TaskList.Children[0].Children[3]
+    $box.IsChecked = $true; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $upcomingDate = Get-PlannerDateKey ($script:testNow.AddDays(1))
+    $script:planner = New-PlannerFutureDay -Root $dataRoot -State $script:planner -Date $upcomingDate -Now $script:testNow
+    $script:planner = Invoke-PlannerChange -Root $dataRoot -State $script:planner -ExpectedDate $upcomingDate -Action create_task -Now $script:testNow -Text 'Заплановано на завтра'
+    $scheduledId = $script:planner.Days[$upcomingDate].Tasks[0].Id
+    $expectedNextIds = @($scheduledId) + $expectedCarry[1..($expectedCarry.Count - 1)]
+    $script:testNow = $script:testNow.AddDays(1)
+    $script:verifyFrame = [Windows.Threading.DispatcherFrame]::new()
+    try { $testTimer.Start(); [Windows.Threading.Dispatcher]::PushFrame($script:verifyFrame) } finally { $testTimer.Stop() }
+    if ($script:planner.ActiveDate -cne $upcomingDate -or (Sync-ActiveDay) -ne 'ready' -or
+        ($script:planner.Days[$upcomingDate].Tasks.Id -join ',') -cne ($expectedNextIds -join ',') -or
+        $TaskList.Children.Count -ne $expectedNextIds.Count) {
+        throw 'The next day did not merge scheduled and open tasks in the main plan.'
+    }
+    if ($script:planner.Days[$dragDate].Tasks[0].IsCompleted -or
+        (Get-PlannerCompletedTotal $script:planner) -ne ($completedBeforeCarry + 1)) {
+        throw 'Completing a carried task changed the archived status or counted it more than once.'
+    }
+
+    $TaskList.Children[0].Children[2].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $beforeRollover = $NoteInput.Text
+    $NoteInput.Text = 'Чернетка редагування на межі дня'
+    $script:testNow = $script:testNow.AddDays(1)
+    [void](Sync-ActiveDay)
+    $NoteSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $afterRollover = $script:planner.ActiveDate
+    $savedTask = $script:planner.Days[$afterRollover].Tasks | Where-Object Id -CEQ $scheduledId
+    if ($script:currentView -ne 'today' -or $savedTask.Text -cne 'Чернетка редагування на межі дня' -or
+        $script:planner.Days[$upcomingDate].Tasks[0].Text -cne $beforeRollover) { throw 'A carried edit was lost or changed the archive.' }
+
+    $box = $TaskList.Children[0].Children[3]
+    $box.IsChecked = $true; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $TaskList.Children[0].Children[2].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $NoteInput.Text = 'Чернетка виконаної задачі'
+    $script:testNow = $script:testNow.AddDays(1)
+    [void](Sync-ActiveDay)
+    if ($NoteSave.IsEnabled -or -not $NoteError.Text -or $NoteInput.Text -cne 'Чернетка виконаної задачі') {
+        throw 'An archived edit could still save or lost its draft.'
+    }
+    $NoteCancel.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:currentView -ne 'today' -or $script:planner.Days[$afterRollover].Tasks[0].Text -cne $savedTask.Text) {
+        throw 'Closing an archived edit did not preserve the archive and return to today.'
+    }
+
     $window.Close()
     'PASS: repeatable WPF task lifecycle, notes, atomic save failure, legacy migration, protected corrupt data, window appearance and position'
     'PASS: WPF timer midnight transition, missed days, draft preservation, read-only calendar, hover metadata and completed total'
@@ -1682,10 +2419,19 @@ if ($Verify) {
     'PASS: visible add action at minimum size, calendar-to-current-day editor, full-width footer and pinned window preference'
     'PASS: future date picker, one saved plan per date, locked completion before the day, daily activation and accurate archive after missed days'
     'PASS: dated CLI import for today and future, expired requests, failed-write recovery, duplicate ID and live future plan refresh'
+    'PASS: Orca recommendation loading, retry, ranking, partial and empty states, explicit choice, daily limit, persistence and date rollover'
+    'PASS: WPF task reorder, animated spacing, edge scrolling, outside drop, Escape, persistence with priority and completion, and rollover'
+    'PASS: unfinished task and subtask carryover, restart, preserved archive and single completion count'
+    'PASS: task and subtask editing, future plans, cancel, no-op, save retry, Orca metadata, history and rollover'
     return
 }
 $dayTimer = New-PlannerDayTimer ([TimeSpan]::FromSeconds(1))
 $window.Add_Activated({ [void](Sync-ActiveDay) })
-$window.Add_Closed({ $dayTimer.Stop() })
+$window.Add_Closed({
+    $dayTimer.Stop()
+    $orcaPlanTimer.Stop()
+    Stop-TaskDrag
+    if ($script:orcaPlanJob) { [void]$script:orcaPlanJob.Worker.BeginStop($null, $null) }
+})
 $window.Add_ContentRendered({ $window.Activate() | Out-Null })
 try { $dayTimer.Start(); [void]$window.ShowDialog() } finally { $dayTimer.Stop(); $instanceMutex.ReleaseMutex(); $instanceMutex.Dispose() }

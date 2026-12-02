@@ -25,6 +25,12 @@ try {
     $isolatedApp = Join-Path $testSource 'Plan.ps1'
     Copy-Item -LiteralPath $appPath -Destination $isolatedApp
     Copy-Item -LiteralPath (Join-Path $repoRoot 'src\PlannerStore.psm1') -Destination $testSource
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'src\OrcaPlan.psm1') -Destination $testSource
+    $testAssets = Join-Path $testSource 'assets'
+    [void][IO.Directory]::CreateDirectory($testAssets)
+    foreach ($cursor in 'grab.cur','grabbing.cur') {
+        Copy-Item -LiteralPath (Join-Path $repoRoot "src\assets\$cursor") -Destination $testAssets
+    }
     Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts\Add-PlannerBlock.ps1') -Destination $testScripts
     & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -STA -ExecutionPolicy Bypass -File $isolatedApp -Verify
     if ($LASTEXITCODE -ne 0) { throw "Planner verification exited with $LASTEXITCODE" }

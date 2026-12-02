@@ -5,7 +5,7 @@ $repoRoot = Split-Path $PSScriptRoot -Parent
 $dist = Join-Path $repoRoot 'dist'
 New-Item -ItemType Directory -Path $dist -Force | Out-Null
 $zipPath = Join-Path $dist "Lofi-custom-planner-$Version-windows.zip"
-$files = @('src/Plan.ps1','src/PlannerStore.psm1','scripts/Add-PlannerBlock.ps1','Run.ps1','README.md','CHANGELOG.md','THIRD_PARTY_NOTICES.md')
+$files = @('src/Plan.ps1','src/PlannerStore.psm1','src/OrcaPlan.psm1','src/assets/grab.cur','src/assets/grabbing.cur','scripts/Add-PlannerBlock.ps1','Run.ps1','README.md','CHANGELOG.md','THIRD_PARTY_NOTICES.md')
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
