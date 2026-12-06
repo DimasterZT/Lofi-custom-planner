@@ -354,7 +354,7 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
        <Button x:Name="SettingsDone" Grid.Row="1" Content="Готово" HorizontalAlignment="Right" Margin="0,7,0,0" Padding="20,7"/>
       </Grid>
      </Border>
-     <Border x:Name="NoteEditorPanel" Grid.Row="2" Background="{DynamicResource Canvas}" Visibility="Collapsed">
+     <Border x:Name="NoteEditorPanel" Grid.Row="2" Visibility="Collapsed">
       <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
        <TextBlock x:Name="EditorTitle" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,12"/>
        <Border Grid.Row="1" BorderBrush="{DynamicResource Accent}" BorderThickness="1" CornerRadius="8" Padding="10" Background="{DynamicResource Soft}">
@@ -1765,6 +1765,11 @@ if ($Verify) {
     $script:prefs = Read-Preferences
     Restore-Background
     if ($script:prefs.BackgroundImage -ne $storedImage -or $BackgroundPhoto.Effect.Radius -ne 14 -or $BackgroundLayer.Visibility -ne 'Visible') { throw 'Background did not reload from its local copy.' }
+    $AddTaskType.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if (-not $NoteEditorPanel.IsVisible -or $null -ne $NoteEditorPanel.Background -or $BackgroundLayer.Visibility -ne 'Visible') {
+        throw 'The task editor must leave the shared background visible around the input.'
+    }
+    $NoteCancel.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $badPhoto = Join-Path $PSScriptRoot 'broken.png'
     [IO.File]::WriteAllText($badPhoto, 'not an image')
     Set-BackgroundImage $badPhoto
@@ -2413,7 +2418,7 @@ if ($Verify) {
     'PASS: repeatable WPF task lifecycle, notes, atomic save failure, legacy migration, protected corrupt data, window appearance and position'
     'PASS: WPF timer midnight transition, missed days, draft preservation, read-only calendar, hover metadata and completed total'
     'PASS: calendar JSONL export across three dates, deleted tasks, Unicode, cancel, empty history, replacement and write failure'
-    'PASS: PNG and JPEG backgrounds, live blur, persistence, all views, invalid image replacement, fallback and removal'
+    'PASS: PNG and JPEG backgrounds, live blur, persistence, task editor background, invalid image replacement, fallback and removal'
     'PASS: schema v1 backup and migration, block UI lifecycle, calendar preview, read-only archive and subtask journal'
     'PASS: companion script, live inbox, failed write retry, duplicate IDs, invalid input and queued import on startup'
     'PASS: visible add action at minimum size, calendar-to-current-day editor, full-width footer and pinned window preference'
