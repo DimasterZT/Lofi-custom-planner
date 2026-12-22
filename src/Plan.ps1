@@ -30,13 +30,13 @@ try {
     exit 1
 }
 function Read-Preferences {
-    $prefs = @{ Theme='Dark'; Accent='#EC4899'; LightCanvas='#F7F5FA'; DarkCanvas='#1D1B25'; Rounded=$true; Topmost=$true; BackgroundImage=$null; BackgroundBlur=0 }
+    $prefs = @{ Theme='Dark'; Accent='#EC4899'; LightCanvas='#F7F5FA'; DarkCanvas='#1D1B25'; Rounded=$true; Topmost=$true; BackgroundImage=$null; BackgroundBlur=0; CarryoverCollapsed=$false }
     if (-not [IO.File]::Exists($settingsPath)) { return $prefs }
     try {
         $loaded = Get-Content -LiteralPath $settingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
         foreach ($key in @('Accent','LightCanvas','DarkCanvas')) { if ($loaded.$key -match '^#[0-9A-Fa-f]{6}$') { $prefs[$key] = [string]$loaded.$key } }
         if ($loaded.Theme -in @('Light','Dark')) { $prefs.Theme = [string]$loaded.Theme }
-        foreach ($key in @('Rounded','Topmost')) { if ($loaded.$key -is [bool]) { $prefs[$key] = $loaded.$key } }
+        foreach ($key in @('Rounded','Topmost','CarryoverCollapsed')) { if ($loaded.$key -is [bool]) { $prefs[$key] = $loaded.$key } }
         foreach ($key in @('WindowLeft','WindowTop')) {
             if ($null -ne $loaded.$key -and $loaded.$key -is [ValueType]) {
                 $number = [double]$loaded.$key
@@ -269,6 +269,18 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
      <ScrollViewer x:Name="TaskScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,7,0">
       <StackPanel x:Name="Tasks"><StackPanel.LayoutTransform><ScaleTransform x:Name="TaskScale" ScaleX="1" ScaleY="1"/></StackPanel.LayoutTransform>
        <TextBlock x:Name="EmptyDay" Text="Планер поки порожній. Натисни +, щоб почати." Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="Wrap" Margin="0,10"/>
+       <StackPanel x:Name="CarryoverSection" Visibility="Collapsed" Margin="0,0,0,10">
+        <Button x:Name="CarryoverToggle" BorderThickness="0" Padding="2,4" HorizontalContentAlignment="Stretch" Margin="0,0,0,2">
+         <DockPanel>
+          <ContentControl x:Name="CarryoverGlyph" Content="{StaticResource IconChevronDown}" ContentTemplate="{StaticResource IconGlyph}" Focusable="False" Margin="0,0,4,0"/>
+          <TextBlock x:Name="CarryoverCount" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" FontSize="11" VerticalAlignment="Center"/>
+          <TextBlock Text="З МИНУЛИХ ДНІВ" Foreground="{DynamicResource Accent}" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+         </DockPanel>
+        </Button>
+        <StackPanel x:Name="CarryoverList"/>
+       </StackPanel>
+       <TextBlock x:Name="TodayHeader" Text="СЬОГОДНІ" Visibility="Collapsed" Foreground="{DynamicResource Accent}" FontSize="10" FontWeight="SemiBold" Margin="2,0,0,6"/>
+       <TextBlock x:Name="TodayEmpty" Text="Нових задач на сьогодні ще немає. Натисни +, щоб додати." Visibility="Collapsed" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,6"/>
        <StackPanel x:Name="TaskList"/>
        <StackPanel x:Name="BlockList"/>
        <StackPanel x:Name="NotesSection" Visibility="Collapsed" Margin="0,12,0,0">
@@ -408,6 +420,10 @@ foreach ($name in @('CheckTasksButton','RecommendationsPanel','RecommendationsBa
     Set-Variable -Name $name -Value $window.FindName($name)
 }
 $BlockList = $window.FindName('BlockList')
+foreach ($name in @('CarryoverSection','CarryoverToggle','CarryoverGlyph','CarryoverCount','CarryoverList','TodayHeader','TodayEmpty')) {
+    Set-Variable -Name $name -Value $window.FindName($name)
+}
+$script:carryover = @{ Date = ''; Ids = @{} }
 $UtilityBar = $window.FindName('UtilityBar')
 $culture=[cultureinfo]::GetCultureInfo('uk-UA')
 $script:editorAction = 'create_note'
@@ -447,6 +463,25 @@ function Update-Progress($day) {
     $Progress.Text = "Виконано $done із $count"
     $ProgressBar.Maximum = [Math]::Max(1, $count)
     $ProgressBar.Value = $done
+    if ($script:carryover.Date -ceq $day.Date -and $script:carryover.Ids.Count) {
+        $open = @($day.Tasks | Where-Object { -not $_.IsCompleted -and $script:carryover.Ids.ContainsKey([string]$_.Id) }).Count
+        $CarryoverCount.Text = "$open"
+        $CarryoverCount.ToolTip = "Невиконаних задач з минулих днів: $open"
+        [Windows.Automation.AutomationProperties]::SetName($CarryoverToggle, "Згорнути або розгорнути задачі з минулих днів, невиконаних: $open")
+    }
+}
+function Format-CarryoverDate([string]$date) {
+    $value = Convert-PlannerDate $date
+    # .NET's uk-UA short months are capitalised and unpunctuated ("Гру"), so spell the usual abbreviations out.
+    $months = @('січ.','лют.','бер.','квіт.','трав.','черв.','лип.','серп.','вер.','жовт.','лист.','груд.')
+    $text = "з $($value.Day) $($months[$value.Month - 1])"
+    if ($value.Year -ne (Convert-PlannerDate $script:planner.ActiveDate).Year) { $text += " $($value.Year)" }
+    $text
+}
+function Set-CarryoverCollapsed([bool]$collapsed) {
+    $CarryoverList.Visibility = if ($collapsed) { 'Collapsed' } else { 'Visible' }
+    $CarryoverGlyph.Content = $window.Resources[$(if ($collapsed) { 'IconChevronRight' } else { 'IconChevronDown' })]
+    $CarryoverToggle.ToolTip = if ($collapsed) { 'Розгорнути задачі з минулих днів' } else { 'Згорнути задачі з минулих днів' }
 }
 function Save-Preferences {
     try { Write-Preferences $script:prefs; $SaveStatus.Text = 'Зміни зберігаються автоматично' }
@@ -502,7 +537,7 @@ function New-PriorityBadge([string]$priority) {
     [Windows.Automation.AutomationProperties]::SetName($badge, "Пріоритет: $label")
     $badge
 }
-function New-TaskRow($task, $target, [bool]$editable) {
+function New-TaskRow($task, $target, [bool]$editable, [string]$since = '') {
         $row = [Windows.Controls.DockPanel]::new()
         $row.Tag = $target
         if ($editable) {
@@ -560,6 +595,18 @@ function New-TaskRow($task, $target, [bool]$editable) {
         $box.IsChecked = $task.IsCompleted; $box.Tag = $target
         $label = [Windows.Controls.TextBlock]::new()
         $label.Text = $task.Text; $label.TextWrapping = 'Wrap'
+        if ($since) {
+            $age = [Windows.Controls.TextBlock]::new()
+            $age.Text = Format-CarryoverDate $since
+            $age.FontSize = 11
+            $age.Margin = [Windows.Thickness]::new(0,1,0,0)
+            $age.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Muted')
+            $age.ToolTip = 'Задача переходить з дня ' + (Convert-PlannerDate $since).ToString('d MMMM yyyy', $culture)
+            $stack = [Windows.Controls.StackPanel]::new()
+            [void]$stack.Children.Add($label)
+            [void]$stack.Children.Add($age)
+            $label = $stack
+        }
         if ($task.Recommendation) {
             $content = [Windows.Controls.DockPanel]::new()
             $badge = New-PriorityBadge $task.Recommendation.Priority
@@ -781,8 +828,14 @@ function Complete-TaskDrag([bool]$valid, [double]$pointerY) {
     $now = Get-PlannerNow
     if ((Sync-ActiveDay $now) -ne 'ready' -or $script:currentView -ne 'today' -or
         -not $list.IsVisible -or $list.Children.IndexOf($drag.Row) -ne $drag.From) { return }
+    # A list can show only part of the stored tasks (today vs. earlier days), so drop next to the
+    # task now at the target slot: its stored index keeps the rest of the order unchanged.
+    $stored = $script:planner.Days[$drag.Row.Tag.Date].Tasks
+    if ($drag.Row.Tag.BlockId) { $stored = ($script:planner.Days[$drag.Row.Tag.Date].Blocks | Where-Object Id -CEQ $drag.Row.Tag.BlockId | Select-Object -First 1).Subtasks }
+    $index = [Array]::IndexOf([string[]]@($stored | ForEach-Object { [string]$_.Id }), [string]$drag.Rows[$drag.To].Tag.Id)
+    if ($index -lt 0) { return }
     try {
-        $state = Move-PlannerTask -Root $dataRoot -State $script:planner -Date $drag.Row.Tag.Date -Now $now -TaskId $drag.Row.Tag.Id -Index $drag.To -BlockId $drag.Row.Tag.BlockId
+        $state = Move-PlannerTask -Root $dataRoot -State $script:planner -Date $drag.Row.Tag.Date -Now $now -TaskId $drag.Row.Tag.Id -Index $index -BlockId $drag.Row.Tag.BlockId
         if ([object]::ReferenceEquals($state, $script:planner)) { return }
         $script:planner = $state
     } catch {
@@ -806,7 +859,20 @@ function Render-Day($day, [bool]$editable = $true) {
     $DayLabel.Text = $culture.TextInfo.ToTitleCase($date.ToString('dddd', $culture))
     $DateLabel.Text = $date.ToString('d MMMM yyyy', $culture)
     $TaskList.Children.Clear()
-    foreach ($task in $day.Tasks) { [void]$TaskList.Children.Add((New-TaskRow $task @{ Id = $task.Id; Date = $day.Date } $editable)) }
+    $CarryoverList.Children.Clear()
+    # Only today's live plan separates tasks left over from earlier days; archives and future plans stay as one list.
+    $origins = if ($editable -and $day.Date -ceq $script:planner.ActiveDate) { Get-PlannerCarryover $script:planner $day.Date } else { @{} }
+    $script:carryover = @{ Date = $day.Date; Ids = $origins }
+    foreach ($task in $day.Tasks) {
+        $since = [string]$origins[[string]$task.Id]
+        $list = if ($since) { $CarryoverList } else { $TaskList }
+        [void]$list.Children.Add((New-TaskRow $task @{ Id = $task.Id; Date = $day.Date } $editable $since))
+    }
+    $hasCarryover = $CarryoverList.Children.Count -gt 0
+    $CarryoverSection.Visibility = if ($hasCarryover) { 'Visible' } else { 'Collapsed' }
+    $TodayHeader.Visibility = $CarryoverSection.Visibility
+    $TodayEmpty.Visibility = if ($hasCarryover -and $TaskList.Children.Count -eq 0) { 'Visible' } else { 'Collapsed' }
+    Set-CarryoverCollapsed ($script:prefs.CarryoverCollapsed -eq $true)
     $BlockList.Children.Clear()
     foreach ($block in $day.Blocks) { [void]$BlockList.Children.Add((New-BlockCard $block $day.Date $editable)) }
     $EmptyDay.Text = if ($editable) { 'Планер поки порожній. Натисни +, щоб почати.' } else { 'Цей планер порожній.' }
@@ -1468,6 +1534,11 @@ $PlanDateMenu.Add_PreviewKeyDown({
 })
 $JournalButton.Add_Click({ Save-Journal })
 $CheckTasksButton.Add_Click({ Open-OrcaPlan })
+$CarryoverToggle.Add_Click({
+    $script:prefs.CarryoverCollapsed = $CarryoverList.Visibility -eq 'Visible'
+    Set-CarryoverCollapsed $script:prefs.CarryoverCollapsed
+    Save-Preferences
+})
 $RecommendationsRefresh.Add_Click({ Open-OrcaPlan $true })
 $RecommendationsBack.Add_Click({ Show-PlannerView 'today'; [void]$CheckTasksButton.Focus() })
 $RecommendationsAdd.Add_Click({ Save-OrcaPlanSelection })
@@ -1947,7 +2018,10 @@ if ($Verify) {
         throw 'Completing a carried subtask did not update the total independently of the archive.'
     }
     $BlockList.Children[0].Child.Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
-    $TaskList.Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($TaskList.Children.Count -ne 0 -or $CarryoverList.Children.Count -ne 1 -or $CarryoverSection.Visibility -ne 'Visible' -or
+        $TodayEmpty.Visibility -ne 'Visible' -or $CarryoverList.Children[0].Tag.Id -cne $resumedDay.Tasks[0].Id) { throw 'A carried task was not shown in the earlier-days section.' }
+    $CarryoverList.Children[0].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($CarryoverSection.Visibility -ne 'Collapsed' -or $TodayHeader.Visibility -ne 'Collapsed') { throw 'An empty earlier-days section stayed visible.' }
     $invalidFixture = Join-Path $PSScriptRoot 'bad-block.json'
     Write-PlannerText $invalidFixture '{"Id":"bad","Title":"Bad","Subtasks":[{"Text":"bad","IsCompleted":"false"}]}'
     $invalidResult = Start-Process -FilePath $psExe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $importer + '" -File "' + $invalidFixture + '"') -WindowStyle Hidden -Wait -PassThru -RedirectStandardError (Join-Path $PSScriptRoot 'bad-block.log')
@@ -2299,12 +2373,41 @@ if ($Verify) {
         $taskText = "Тестова задача $i " + ('з довгим заголовком для перевірки перенесення та прокрутки. ' * 2)
         $script:planner = Invoke-PlannerChange -Root $dataRoot -State $script:planner -ExpectedDate $dragDate -Action create_task -Now $script:testNow -Text $taskText
     }
-    $initialOrder = @($script:planner.Days[$dragDate].Tasks.Id)
-    $draggedPriority = $script:planner.Days[$dragDate].Tasks[0].Recommendation.Priority
+    # Open Orca tasks from the previous day stay in the earlier-days section and keep their stored place.
+    $carriedOrigins = Get-PlannerCarryover $script:planner $dragDate
+    $prefix = @($script:planner.Days[$dragDate].Tasks.Id | Where-Object { $carriedOrigins.ContainsKey($_) })
+    $initialOrder = @($script:planner.Days[$dragDate].Tasks.Id | Where-Object { -not $carriedOrigins.ContainsKey($_) })
+    if ($prefix.Count -lt 2 -or (($script:planner.Days[$dragDate].Tasks.Id) -join ',') -cne (($prefix + $initialOrder) -join ',')) { throw 'The drag fixture needs carried tasks before today tasks.' }
+    function Get-VerifyTask([string]$id) { $script:planner.Days[$dragDate].Tasks | Where-Object Id -CEQ $id }
+    $draggedPriority = (Get-VerifyTask $initialOrder[0]).Recommendation.Priority
     $lastIndex = $initialOrder.Count - 1
     $script:planner = Invoke-PlannerChange -Root $dataRoot -State $script:planner -ExpectedDate $dragDate -Action complete_task -Now $script:testNow -TaskId $initialOrder[1]
     $initialEventCount = $script:planner.Events.Count
     Show-PlannerView 'today'
+    $dayItems = @(Get-DayTasks $script:planner.Days[$dragDate])
+    if ($dayItems.Count -lt $prefix.Count + $initialOrder.Count) { throw 'Day counters must include both task sections.' }
+    $sinceLabel = $CarryoverList.Children[0].Children[3].Content
+    if ($sinceLabel -is [Windows.Controls.DockPanel]) { $sinceLabel = $sinceLabel.Children[1] }
+    $sinceLabel = $sinceLabel.Children[1]
+    if ($CarryoverSection.Visibility -ne 'Visible' -or $TodayHeader.Visibility -ne 'Visible' -or $CarryoverList.Children.Count -ne $prefix.Count -or
+        $TaskList.Children.Count -ne $initialOrder.Count -or $CarryoverCount.Text -ne "$($prefix.Count)" -or
+        $TaskCount.Text -ne "Задачі: $($dayItems.Count)" -or $Progress.Text -ne "Виконано $(@($dayItems | Where-Object IsCompleted).Count) із $($dayItems.Count)" -or
+        $sinceLabel.Text -cne (Format-CarryoverDate $carriedOrigins[$prefix[0]]) -or $sinceLabel.Text -cnotmatch '\Aз \d{1,2} \p{Ll}+\.( \d{4})?\z') { throw "Earlier-day and today sections or their counters are wrong: $($CarryoverSection.Visibility) $($CarryoverList.Children.Count)/$($prefix.Count) $($TaskList.Children.Count)/$($initialOrder.Count) [$($CarryoverCount.Text)] [$($TaskCount.Text)] [$($Progress.Text)] [$($sinceLabel.Text)]" }
+    $CarryoverToggle.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($CarryoverList.Visibility -ne 'Collapsed' -or -not (Read-Preferences).CarryoverCollapsed) { throw 'The earlier-days section did not collapse and persist.' }
+    Show-PlannerView 'today'
+    if ($CarryoverList.Visibility -ne 'Collapsed') { throw 'The collapsed earlier-days section reopened.' }
+    $CarryoverToggle.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($CarryoverList.Visibility -ne 'Visible' -or (Read-Preferences).CarryoverCollapsed) { throw 'The earlier-days section did not expand.' }
+    $window.UpdateLayout()
+    Start-TaskDrag $CarryoverList.Children[0].Children[1] 12
+    Complete-TaskDrag $true ($CarryoverList.ActualHeight - 1)
+    $carriedMoved = @($prefix[1..($prefix.Count - 1)]) + $prefix[0]
+    if (($script:planner.Days[$dragDate].Tasks.Id -join ',') -cne (($carriedMoved + $initialOrder) -join ',') -or
+        $CarryoverList.Children[$prefix.Count - 1].Tag.Id -cne $prefix[0]) { throw 'Reordering earlier-day tasks failed.' }
+    Start-TaskDrag $CarryoverList.Children[$prefix.Count - 1].Children[1] ($CarryoverList.ActualHeight - 1)
+    Complete-TaskDrag $true 1
+    if (($script:planner.Days[$dragDate].Tasks.Id -join ',') -cne (($prefix + $initialOrder) -join ',')) { throw 'Earlier-day tasks did not return to their order.' }
     $window.Width = 340; $window.Height = 420; $window.UpdateLayout()
     $grip = $TaskList.Children[0].Children[1]
     Start-TaskDrag $grip 12
@@ -2323,26 +2426,27 @@ if ($Verify) {
     }
     Complete-TaskDrag $true $lastY
     $order = @($script:planner.Days[$dragDate].Tasks.Id)
-    if (($order -join ',') -cne ((@($initialOrder[1..$lastIndex]) + $initialOrder[0]) -join ',') -or
+    if (($order -join ',') -cne (($prefix + @($initialOrder[1..$lastIndex]) + $initialOrder[0]) -join ',') -or
         $TaskList.Children[$lastIndex].Tag.Id -cne $initialOrder[0] -or $taskDragTimer.IsEnabled) { throw 'Dropping at the end did not update the stored and rendered order.' }
 
     Start-TaskDrag $TaskList.Children[$lastIndex].Children[1] $lastY
     $middleY = $script:taskDrag.Tops[3] + 1
     Complete-TaskDrag $true $middleY
-    if ($script:planner.Days[$dragDate].Tasks[3].Id -cne $initialOrder[0]) { throw 'Dropping in the middle failed.' }
+    if ($script:planner.Days[$dragDate].Tasks[$prefix.Count + 3].Id -cne $initialOrder[0]) { throw 'Dropping in the middle failed.' }
     Start-TaskDrag $TaskList.Children[3].Children[1] $middleY
     Complete-TaskDrag $true 1
     $loaded = Open-PlannerStore -Root $dataRoot -Now $script:testNow
-    if (($loaded.Days[$dragDate].Tasks.Id -join ',') -cne ($initialOrder -join ',') -or
-        -not $loaded.Days[$dragDate].Tasks[1].IsCompleted -or
-        $loaded.Days[$dragDate].Tasks[0].Recommendation.Priority -ne $draggedPriority -or
+    $loadedFirst = $loaded.Days[$dragDate].Tasks | Where-Object Id -CEQ $initialOrder[0]
+    if (($loaded.Days[$dragDate].Tasks.Id -join ',') -cne (($prefix + $initialOrder) -join ',') -or
+        -not ($loaded.Days[$dragDate].Tasks | Where-Object Id -CEQ $initialOrder[1]).IsCompleted -or
+        -not $draggedPriority -or $loadedFirst.Recommendation.Priority -ne $draggedPriority -or
         $loaded.Events.Count -ne $initialEventCount) { throw 'Dropping at the start did not persist the order and metadata.' }
 
     Start-TaskDrag $TaskList.Children[0].Children[1] 12
     Update-TaskDrag $lastY
     $outside = [Windows.Point]::new(-1, $lastY)
     Complete-TaskDrag (Test-TaskDragBounds $TaskList $outside) $lastY
-    if ($script:taskDrag -or ($script:planner.Days[$dragDate].Tasks.Id -join ',') -cne ($initialOrder -join ',')) { throw 'An outside drop changed the order.' }
+    if ($script:taskDrag -or ($script:planner.Days[$dragDate].Tasks.Id -join ',') -cne (($prefix + $initialOrder) -join ',')) { throw 'An outside drop changed the order.' }
     $grip = $TaskList.Children[0].Children[1]
     Start-TaskDrag $grip 12
     Update-TaskDrag $lastY
@@ -2350,7 +2454,7 @@ if ($Verify) {
     $escape.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
     $grip.RaiseEvent($escape)
     if (-not $escape.Handled -or $script:taskDrag -or $taskDragTimer.IsEnabled -or
-        ($script:planner.Days[$dragDate].Tasks.Id -join ',') -cne ($initialOrder -join ',')) { throw 'Escape did not cancel the drag.' }
+        ($script:planner.Days[$dragDate].Tasks.Id -join ',') -cne (($prefix + $initialOrder) -join ',')) { throw 'Escape did not cancel the drag.' }
 
     Start-TaskDrag $TaskList.Children[0].Children[1] 12
     $script:testNow = $script:testNow.AddDays(1)
@@ -2358,18 +2462,18 @@ if ($Verify) {
     $script:archiveDate = $dragDate
     Show-PlannerView 'archive'
     if ($TaskList.Children[0].Children.Count -ne 1 -or $script:taskDrag -or
-        ($script:planner.Days[$dragDate].Tasks.Id -join ',') -cne ($initialOrder -join ',')) { throw 'Rollover during a drag changed the archived tasks.' }
+        ($script:planner.Days[$dragDate].Tasks.Id -join ',') -cne (($prefix + $initialOrder) -join ',')) { throw 'Rollover during a drag changed the archived tasks.' }
 
     $carriedDate = $script:planner.ActiveDate
     $script:planner = Open-PlannerStore -Root $dataRoot -Now $script:testNow
     Show-PlannerView 'today'
-    $expectedCarry = @($initialOrder | Where-Object { $_ -cne $initialOrder[1] })
-    if (($script:planner.Days[$carriedDate].Tasks.Id -join ',') -cne ($expectedCarry -join ',') -or
-        $TaskList.Children.Count -ne $expectedCarry.Count -or $script:planner.Events.Count -ne $initialEventCount) {
+    $expectedCarry = @(($prefix + $initialOrder) | Where-Object { $_ -cne $initialOrder[1] })
+    if (($script:planner.Days[$carriedDate].Tasks.Id -join ',') -cne ($expectedCarry -join ',') -or $TaskList.Children.Count -ne 0 -or
+        $CarryoverList.Children.Count -ne $expectedCarry.Count -or $TodayEmpty.Visibility -ne 'Visible' -or $script:planner.Events.Count -ne $initialEventCount) {
         throw 'Rollover did not preserve the open task IDs, order and journal after reopening.'
     }
     $completedBeforeCarry = Get-PlannerCompletedTotal $script:planner
-    $box = $TaskList.Children[0].Children[3]
+    $box = $CarryoverList.Children[0].Children[3]
     $box.IsChecked = $true; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $upcomingDate = Get-PlannerDateKey ($script:testNow.AddDays(1))
     $script:planner = New-PlannerFutureDay -Root $dataRoot -State $script:planner -Date $upcomingDate -Now $script:testNow
@@ -2381,7 +2485,8 @@ if ($Verify) {
     try { $testTimer.Start(); [Windows.Threading.Dispatcher]::PushFrame($script:verifyFrame) } finally { $testTimer.Stop() }
     if ($script:planner.ActiveDate -cne $upcomingDate -or (Sync-ActiveDay) -ne 'ready' -or
         ($script:planner.Days[$upcomingDate].Tasks.Id -join ',') -cne ($expectedNextIds -join ',') -or
-        $TaskList.Children.Count -ne $expectedNextIds.Count) {
+        $TaskList.Children.Count -ne 1 -or $TaskList.Children[0].Tag.Id -cne $scheduledId -or
+        $CarryoverList.Children.Count -ne ($expectedNextIds.Count - 1)) {
         throw 'The next day did not merge scheduled and open tasks in the main plan.'
     }
     if ($script:planner.Days[$dragDate].Tasks[0].IsCompleted -or
@@ -2400,9 +2505,10 @@ if ($Verify) {
     if ($script:currentView -ne 'today' -or $savedTask.Text -cne 'Чернетка редагування на межі дня' -or
         $script:planner.Days[$upcomingDate].Tasks[0].Text -cne $beforeRollover) { throw 'A carried edit was lost or changed the archive.' }
 
-    $box = $TaskList.Children[0].Children[3]
+    $box = $CarryoverList.Children[0].Children[3]
+    if ($CarryoverList.Children[0].Tag.Id -cne $scheduledId) { throw 'A planned task left unfinished did not move to earlier days.' }
     $box.IsChecked = $true; $box.RaiseEvent([Windows.RoutedEventArgs]::new($click))
-    $TaskList.Children[0].Children[2].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $CarryoverList.Children[0].Children[2].RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $NoteInput.Text = 'Чернетка виконаної задачі'
     $script:testNow = $script:testNow.AddDays(1)
     [void](Sync-ActiveDay)
@@ -2425,7 +2531,7 @@ if ($Verify) {
     'PASS: future date picker, one saved plan per date, locked completion before the day, daily activation and accurate archive after missed days'
     'PASS: dated CLI import for today and future, expired requests, failed-write recovery, duplicate ID and live future plan refresh'
     'PASS: Orca recommendation loading, retry, ranking, partial and empty states, explicit choice, daily limit, persistence and date rollover'
-    'PASS: WPF task reorder, animated spacing, edge scrolling, outside drop, Escape, persistence with priority and completion, and rollover'
+    'PASS: earlier-days and today sections, collapse, counters, per-section reorder, animated spacing, edge scrolling, outside drop, Escape, persistence with priority and completion, and rollover'
     'PASS: unfinished task and subtask carryover, restart, preserved archive and single completion count'
     'PASS: task and subtask editing, future plans, cancel, no-op, save retry, Orca metadata, history and rollover'
     return

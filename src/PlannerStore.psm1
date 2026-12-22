@@ -427,6 +427,26 @@ function Sync-PlannerDay {
     $next
 }
 
+function Get-PlannerCarryover([hashtable]$State, [string]$Date) {
+    # Carryover copies an unfinished task (same Id) into the next day and leaves the original in the
+    # archived day. A task of $Date that also exists in an earlier day was therefore planned before
+    # and left unfinished. The earliest such day is the date it has been waiting since.
+    $origins = @{}
+    if (-not $State.Days.ContainsKey($Date)) { return $origins }
+    $ids = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($task in $State.Days[$Date].Tasks) { [void]$ids.Add([string]$task.Id) }
+    foreach ($day in $State.Days.Values) {
+        if ([string]::CompareOrdinal($day.Date, $Date) -ge 0) { continue }
+        foreach ($task in $day.Tasks) {
+            $id = [string]$task.Id
+            if ($ids.Contains($id) -and (-not $origins.ContainsKey($id) -or [string]::CompareOrdinal($day.Date, $origins[$id]) -lt 0)) {
+                $origins[$id] = $day.Date
+            }
+        }
+    }
+    $origins
+}
+
 function Get-PlannerCompletedTotal([hashtable]$State) {
     $count = 0
     foreach ($day in $State.Days.Values) {
@@ -642,4 +662,4 @@ function Export-PlannerJournal {
     Write-PlannerText -Path $Path -Text $lines.ToString()
 }
 
-Export-ModuleMember -Function Open-PlannerStore, Invoke-PlannerChange, Edit-PlannerTask, Move-PlannerTask, Get-PlannerDateKey, Write-PlannerText, Sync-PlannerDay, Get-PlannerCompletedTotal, Export-PlannerJournal, Set-PlannerBlock, Submit-PlannerBlock, Receive-PlannerBlock, New-PlannerFutureDay, Test-PlannerDayWritable, Assert-PlannerRecommendation, Get-PlannerRecommendationKeys, Add-PlannerRecommendations
+Export-ModuleMember -Function Open-PlannerStore, Invoke-PlannerChange, Edit-PlannerTask, Move-PlannerTask, Get-PlannerDateKey, Write-PlannerText, Sync-PlannerDay, Get-PlannerCarryover, Get-PlannerCompletedTotal, Export-PlannerJournal, Set-PlannerBlock, Submit-PlannerBlock, Receive-PlannerBlock, New-PlannerFutureDay, Test-PlannerDayWritable, Assert-PlannerRecommendation, Get-PlannerRecommendationKeys, Add-PlannerRecommendations
