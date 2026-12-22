@@ -56,6 +56,7 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
  WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" FontFamily="Segoe UI" WindowStartupLocation="Manual">
  <Window.Resources>
   <SolidColorBrush x:Key="Accent" Color="#EC4899"/><SolidColorBrush x:Key="Tick" Color="White"/>
+  <SolidColorBrush x:Key="Carried" Color="#F5A524"/><SolidColorBrush x:Key="CarriedTick" Color="#1D1B25"/>
   <SolidColorBrush x:Key="Canvas" Color="#1D1B25"/><SolidColorBrush x:Key="Ink" Color="#F6F3FA"/>
   <SolidColorBrush x:Key="Muted" Color="#ABA5BA"/><SolidColorBrush x:Key="Line" Color="#46404F"/>
   <SolidColorBrush x:Key="Soft" Color="#292532"/>
@@ -154,21 +155,23 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
     </Trigger>
    </Style.Triggers>
   </Style>
+  <!-- Background is the checked fill and BorderBrush the tick, so earlier-day tasks can swap both to the carryover colours. -->
   <Style TargetType="CheckBox">
    <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="FontSize" Value="14"/>
+   <Setter Property="Background" Value="{DynamicResource Accent}"/><Setter Property="BorderBrush" Value="{DynamicResource Tick}"/>
    <Setter Property="Margin" Value="0,7,0,7"/><Setter Property="Cursor" Value="Hand"/>
    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
      <Border x:Name="Box" Width="17" Height="17" CornerRadius="4" BorderThickness="1.5" BorderBrush="{DynamicResource Line}" Background="Transparent" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0">
-      <Path x:Name="Mark" Data="{StaticResource IconCheck}" Stroke="{DynamicResource Tick}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="11" Height="9" Stretch="Uniform" Visibility="Collapsed"/>
+      <Path x:Name="Mark" Data="{StaticResource IconCheck}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="11" Height="9" Stretch="Uniform" Visibility="Collapsed"/>
      </Border>
      <ContentPresenter x:Name="Words" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
     </Grid>
     <ControlTemplate.Triggers>
-     <Trigger Property="IsChecked" Value="True"><Setter TargetName="Box" Property="Background" Value="{DynamicResource Accent}"/><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Mark" Property="Visibility" Value="Visible"/><Setter TargetName="Words" Property="Opacity" Value="0.55"/></Trigger>
-     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
-     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Box" Property="BorderThickness" Value="2.5"/></Trigger>
+     <Trigger Property="IsChecked" Value="True"><Setter TargetName="Box" Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Box" Property="BorderBrush" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Mark" Property="Visibility" Value="Visible"/><Setter TargetName="Words" Property="Opacity" Value="0.55"/></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Box" Property="BorderThickness" Value="2.5"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
@@ -381,7 +384,12 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
      </Border>
      <StackPanel x:Name="ProgressPanel" Grid.Row="3" Margin="0,10,0,0">
       <TextBlock x:Name="Progress" Foreground="{DynamicResource Muted}" FontSize="11"/>
-      <ProgressBar x:Name="ProgressBar" Height="3" Foreground="{DynamicResource Accent}" Background="{DynamicResource Soft}" BorderThickness="0" Margin="0,5,0,0"/>
+      <Grid Margin="0,5,0,0">
+       <!-- The back bar shows every completed task in the accent colour; the front bar paints the
+            earlier-day share from the left in the carryover colour, so today's share stays visible after it. -->
+       <ProgressBar x:Name="ProgressBar" Height="3" Foreground="{DynamicResource Accent}" Background="{DynamicResource Soft}" BorderThickness="0"/>
+       <ProgressBar x:Name="CarriedProgressBar" Height="3" Foreground="{DynamicResource Carried}" Background="Transparent" BorderThickness="0" IsHitTestVisible="False"/>
+      </Grid>
      </StackPanel>
     </Grid>
     <Border x:Name="UtilityBar" Grid.Row="1" CornerRadius="0,0,18,18" Background="{DynamicResource UtilitySurface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="17,5,18,6">
@@ -420,7 +428,7 @@ foreach ($name in @('CheckTasksButton','RecommendationsPanel','RecommendationsBa
     Set-Variable -Name $name -Value $window.FindName($name)
 }
 $BlockList = $window.FindName('BlockList')
-foreach ($name in @('CarryoverSection','CarryoverToggle','CarryoverGlyph','CarryoverCount','CarryoverList','TodayHeader','TodayEmpty')) {
+foreach ($name in @('CarryoverSection','CarryoverToggle','CarryoverGlyph','CarryoverCount','CarryoverList','TodayHeader','TodayEmpty','CarriedProgressBar')) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
 $script:carryover = @{ Date = ''; Ids = @{} }
@@ -460,9 +468,26 @@ function Update-Progress($day) {
     $count = $items.Count
     $done = @($items | Where-Object IsCompleted).Count
     $TaskCount.Text = "Задачі: $count"
-    $Progress.Text = "Виконано $done із $count"
+    $carriedDone = 0
+    if ($script:carryover.Date -ceq $day.Date -and $script:carryover.Ids.Count) {
+        $carriedDone = @($day.Tasks | Where-Object { $_.IsCompleted -and $script:carryover.Ids.ContainsKey([string]$_.Id) }).Count
+    }
+    $Progress.Inlines.Clear()
+    $Progress.Inlines.Add([Windows.Documents.Run]::new("Виконано $done із $count"))
+    if ($carriedDone) {
+        $part = [Windows.Documents.Run]::new(" · $carriedDone з минулих")
+        $part.SetResourceReference([Windows.Documents.TextElement]::ForegroundProperty, 'Carried')
+        $Progress.Inlines.Add($part)
+        if ($done -gt $carriedDone) {
+            $part = [Windows.Documents.Run]::new(" · $($done - $carriedDone) сьогодні")
+            $part.SetResourceReference([Windows.Documents.TextElement]::ForegroundProperty, 'Accent')
+            $Progress.Inlines.Add($part)
+        }
+    }
     $ProgressBar.Maximum = [Math]::Max(1, $count)
     $ProgressBar.Value = $done
+    $CarriedProgressBar.Maximum = $ProgressBar.Maximum
+    $CarriedProgressBar.Value = $carriedDone
     if ($script:carryover.Date -ceq $day.Date -and $script:carryover.Ids.Count) {
         $open = @($day.Tasks | Where-Object { -not $_.IsCompleted -and $script:carryover.Ids.ContainsKey([string]$_.Id) }).Count
         $CarryoverCount.Text = "$open"
@@ -593,6 +618,11 @@ function New-TaskRow($task, $target, [bool]$editable, [string]$since = '') {
         }
         $box = [Windows.Controls.CheckBox]::new()
         $box.IsChecked = $task.IsCompleted; $box.Tag = $target
+        if ($since) {
+            # Same colour as the earlier-day share of the progress bar.
+            $box.SetResourceReference([Windows.Controls.Control]::BackgroundProperty, 'Carried')
+            $box.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, 'CarriedTick')
+        }
         $label = [Windows.Controls.TextBlock]::new()
         $label.Text = $task.Text; $label.TextWrapping = 'Wrap'
         if ($since) {
@@ -1471,6 +1501,10 @@ function Apply-Appearance {
     $accentInk = Brush (Get-ContrastForeground $accentColor)
     $window.Resources['Tick'] = $accentInk
     $window.Resources['OnAccent'] = $accentInk
+    # Warm amber for work finished from earlier days; it stays distinct from the usual pink or blue accents.
+    $carriedHex = if ($bright) { '#B45309' } else { '#F5A524' }
+    $window.Resources['Carried'] = Brush $carriedHex
+    $window.Resources['CarriedTick'] = Brush (Get-ContrastForeground ([Windows.Media.ColorConverter]::ConvertFromString($carriedHex)))
     if ($bright) {
         $window.Resources['Ink'] = Brush '#24202D'; $window.Resources['Muted'] = Brush '#746A80'; $window.Resources['Line'] = Brush '#C5BBCE'; $window.Resources['Soft'] = Brush '#EAE5F0'
         $window.Resources['UtilitySurface'] = Brush '#EFEAF4'
@@ -2399,6 +2433,17 @@ if ($Verify) {
     if ($CarryoverList.Visibility -ne 'Collapsed') { throw 'The collapsed earlier-days section reopened.' }
     $CarryoverToggle.RaiseEvent([Windows.RoutedEventArgs]::new($click))
     if ($CarryoverList.Visibility -ne 'Visible' -or (Read-Preferences).CarryoverCollapsed) { throw 'The earlier-days section did not expand.' }
+    $carriedBox = $CarryoverList.Children[0].Children[3]
+    $carriedBox.IsChecked = $true; $carriedBox.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $dayItems = @(Get-DayTasks $script:planner.Days[$dragDate])
+    $doneNow = @($dayItems | Where-Object IsCompleted).Count
+    if ($Progress.Text -cne "Виконано $doneNow із $($dayItems.Count) · 1 з минулих · $($doneNow - 1) сьогодні" -or
+        $CarriedProgressBar.Value -ne 1 -or $ProgressBar.Value -ne $doneNow -or $CarriedProgressBar.Maximum -ne $ProgressBar.Maximum -or
+        $carriedBox.Background -ne $window.Resources['Carried'] -or $TaskList.Children[1].Children[3].Background -ne $window.Resources['Accent'] -or
+        $CarryoverCount.Text -ne "$($prefix.Count - 1)") { throw "Completed earlier-day work was not coloured separately: [$($Progress.Text)] $($CarriedProgressBar.Value)" }
+    $carriedBox.IsChecked = $false; $carriedBox.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($CarriedProgressBar.Value -ne 0 -or $Progress.Text -cne "Виконано $($doneNow - 1) із $($dayItems.Count)") { throw 'Reopening an earlier-day task kept its progress colour.' }
+    $initialEventCount = $script:planner.Events.Count
     $window.UpdateLayout()
     Start-TaskDrag $CarryoverList.Children[0].Children[1] 12
     Complete-TaskDrag $true ($CarryoverList.ActualHeight - 1)
