@@ -2,6 +2,9 @@
 **/completed.json
 **/appearance.json
 **/notes.json
+**/planner-data/
+**/lofi-task-journal-*.jsonl
+**/.lofi-*.tmp
 **/preview.png
 **/*.before-*.ps1
 .env
