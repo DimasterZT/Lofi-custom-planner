@@ -50,6 +50,9 @@ function Read-Preferences {
 }
 $script:prefs = Read-Preferences
 $backgroundRoot = Join-Path $dataRoot 'backgrounds'
+# The section for saved projects and events. Its name is set here only, so renaming it is a one-line change.
+$findingsName = 'Знахідки'
+Import-Module (Join-Path $PSScriptRoot 'FindingsStore.psm1') -ErrorAction Stop
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="Lofi custom planner" Width="430" Height="540" MinWidth="340" MinHeight="420"
@@ -87,6 +90,8 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
   <StreamGeometry x:Key="IconChevronDown">M 6 9 l 6 6 6 -6</StreamGeometry>
   <StreamGeometry x:Key="IconChevronRight">M 9 18 l 6 -6 -6 -6</StreamGeometry>
   <StreamGeometry x:Key="IconCheck">M 20 6 9 17 l -5 -5</StreamGeometry>
+  <StreamGeometry x:Key="IconBookmark">M 19 21 l -7 -4 -7 4 V 5 a 2 2 0 0 1 2 -2 h 10 a 2 2 0 0 1 2 2 v 16 z</StreamGeometry>
+  <StreamGeometry x:Key="IconExternalLink">M 15 3 h 6 v 6 M 10 14 L 21 3 M 18 13 v 6 a 2 2 0 0 1 -2 2 H 5 a 2 2 0 0 1 -2 -2 V 8 a 2 2 0 0 1 2 -2 h 6</StreamGeometry>
   <DataTemplate x:Key="IconGlyph">
    <Viewbox Width="17" Height="17" Focusable="False" IsHitTestVisible="False">
     <Canvas Width="24" Height="24">
@@ -154,6 +159,37 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
      <Setter Property="ToolTip" Value="Вимкнути режим поверх інших вікон"/>
     </Trigger>
    </Style.Triggers>
+  </Style>
+  <Style x:Key="SegmentButton" TargetType="ToggleButton">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Padding" Value="12,5"/><Setter Property="FontSize" Value="13"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Template" Value="{StaticResource ButtonChrome}"/>
+   <Style.Triggers>
+    <Trigger Property="IsChecked" Value="True">
+     <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/><Setter Property="Background" Value="{DynamicResource Accent}"/>
+     <Setter Property="BorderBrush" Value="{DynamicResource OnAccent}"/><Setter Property="FontWeight" Value="SemiBold"/>
+    </Trigger>
+   </Style.Triggers>
+  </Style>
+  <Style x:Key="FieldBox" TargetType="TextBox">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Soft}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="CaretBrush" Value="{DynamicResource Accent}"/><Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
+   <Setter Property="Padding" Value="5,4"/><Setter Property="FontSize" Value="13"/><Setter Property="Margin" Value="0,0,0,10"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="TextBox">
+     <Border x:Name="Field" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+      <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+  <Style x:Key="FieldLabel" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="FontSize" Value="11"/><Setter Property="Margin" Value="2,0,0,4"/>
   </Style>
   <!-- Background is the checked fill and BorderBrush the tick, so earlier-day tasks can swap both to the carryover colours. -->
   <Style TargetType="CheckBox">
@@ -232,15 +268,16 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
     <Grid Margin="18,15,18,9">
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <Grid x:Name="DragHeader" Background="Transparent" Margin="0,0,0,12">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <Grid Background="Transparent" ToolTip="Потягни за заголовок, щоб перемістити вікно">
        <Thumb x:Name="MoveHandle" Cursor="SizeAll"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent"/></ControlTemplate></Thumb.Template></Thumb>
        <StackPanel VerticalAlignment="Center" IsHitTestVisible="False" Margin="0,0,4,0"><TextBlock Text="МІЙ ПЛАН" Foreground="{DynamicResource Muted}" FontSize="10" FontWeight="SemiBold"/><TextBlock x:Name="DayLabel" Text="Сьогодні" Foreground="{DynamicResource Ink}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/></StackPanel>
       </Grid>
-      <Button x:Name="CalendarButton" Grid.Column="1" Style="{StaticResource IconButton}" Content="{StaticResource IconCalendarDays}" ToolTip="Календар" AutomationProperties.Name="Календар"/>
-      <Button x:Name="ThemeButton" Grid.Column="2" Style="{StaticResource IconButton}" Content="{StaticResource IconSun}" ToolTip="Світла / темна тема" AutomationProperties.Name="Перемкнути тему"/>
-      <Button x:Name="MinimizeButton" Grid.Column="3" Style="{StaticResource IconButton}" Content="{StaticResource IconMinus}" Width="27" ToolTip="Згорнути" AutomationProperties.Name="Згорнути вікно"/>
-      <Button x:Name="CloseButton" Grid.Column="4" Style="{StaticResource IconButton}" Content="{StaticResource IconX}" Width="27" ToolTip="Закрити" AutomationProperties.Name="Закрити вікно"/>
+      <Button x:Name="FindingsButton" Grid.Column="1" Style="{StaticResource IconButton}" Content="{StaticResource IconBookmark}"/>
+      <Button x:Name="CalendarButton" Grid.Column="2" Style="{StaticResource IconButton}" Content="{StaticResource IconCalendarDays}" ToolTip="Календар" AutomationProperties.Name="Календар"/>
+      <Button x:Name="ThemeButton" Grid.Column="3" Style="{StaticResource IconButton}" Content="{StaticResource IconSun}" ToolTip="Світла / темна тема" AutomationProperties.Name="Перемкнути тему"/>
+      <Button x:Name="MinimizeButton" Grid.Column="4" Style="{StaticResource IconButton}" Content="{StaticResource IconMinus}" Width="27" ToolTip="Згорнути" AutomationProperties.Name="Згорнути вікно"/>
+      <Button x:Name="CloseButton" Grid.Column="5" Style="{StaticResource IconButton}" Content="{StaticResource IconX}" Width="27" ToolTip="Закрити" AutomationProperties.Name="Закрити вікно"/>
      </Grid>
      <Grid x:Name="DayToolbar" Grid.Row="1" Margin="0,0,0,8">
        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -290,8 +327,69 @@ $backgroundRoot = Join-Path $dataRoot 'backgrounds'
         <TextBlock Text="НОТАТКИ" Foreground="{DynamicResource Accent}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"/>
         <StackPanel x:Name="NotesList"/>
        </StackPanel>
+       <StackPanel x:Name="FindingsHomeSection" Visibility="Collapsed" Margin="0,12,0,0">
+        <Button x:Name="FindingsHomeHeader" BorderThickness="0" Padding="2,4" HorizontalContentAlignment="Stretch" Margin="0,0,0,2">
+         <DockPanel>
+          <ContentControl DockPanel.Dock="Right" Content="{StaticResource IconChevronRight}" ContentTemplate="{StaticResource IconGlyph}" Focusable="False"/>
+          <TextBlock x:Name="FindingsHomeTitle" Foreground="{DynamicResource Accent}" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+         </DockPanel>
+        </Button>
+        <StackPanel x:Name="FindingsHomeList"/>
+       </StackPanel>
       </StackPanel>
      </ScrollViewer>
+     <ScrollViewer x:Name="FindingsPanel" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,7,0">
+      <StackPanel>
+       <TextBlock x:Name="FindingsEmpty" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0"/>
+       <StackPanel x:Name="FindingsList"/>
+      </StackPanel>
+     </ScrollViewer>
+     <Grid x:Name="FindingEditorPanel" Grid.Row="2" Visibility="Collapsed">
+      <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <ScrollViewer x:Name="FindingEditorScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,7,0">
+       <StackPanel>
+        <TextBlock x:Name="FindingEditorTitle" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,10"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+         <ToggleButton x:Name="FindingKindProject" Style="{StaticResource SegmentButton}" Content="Проєкт" Margin="0,0,6,0"/>
+         <ToggleButton x:Name="FindingKindEvent" Style="{StaticResource SegmentButton}" Content="Подія"/>
+        </StackPanel>
+        <DockPanel Margin="0,0,0,10">
+         <Border x:Name="FindingImageFrame" DockPanel.Dock="Left" Width="52" Height="52" CornerRadius="12" Margin="0,0,10,0" ClipToBounds="True"/>
+         <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Іконка або картинка" Style="{StaticResource FieldLabel}"/>
+          <WrapPanel>
+           <Button x:Name="FindingImageChoose" Content="Вибрати файл…" FontSize="12" Margin="0,0,6,4" ToolTip="PNG, JPG, ICO або GIF до 10 МБ. Планер збереже свою копію"/>
+           <Button x:Name="FindingImageRemove" Content="Прибрати" FontSize="12" Margin="0,0,0,4" AutomationProperties.Name="Прибрати картинку"/>
+          </WrapPanel>
+         </StackPanel>
+        </DockPanel>
+        <TextBlock Text="Назва" Style="{StaticResource FieldLabel}"/>
+        <TextBox x:Name="FindingTitleInput" Style="{StaticResource FieldBox}" MaxLength="120" AutomationProperties.Name="Назва"/>
+        <TextBlock Text="Коротко" Style="{StaticResource FieldLabel}"/>
+        <TextBox x:Name="FindingSummaryInput" Style="{StaticResource FieldBox}" MaxLength="300" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="58" MaxHeight="96" AutomationProperties.Name="Коротка інформація"/>
+        <TextBlock Text="Посилання" Style="{StaticResource FieldLabel}"/>
+        <TextBox x:Name="FindingUrlInput" Style="{StaticResource FieldBox}" MaxLength="2000" AutomationProperties.Name="Посилання" ToolTip="Наприклад, https://github.com/…"/>
+        <StackPanel x:Name="FindingDateRow">
+         <TextBlock Text="Дата події (необов'язково), ДД.ММ.РРРР" Style="{StaticResource FieldLabel}"/>
+         <DockPanel>
+          <Button x:Name="FindingDatePick" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{StaticResource IconCalendarDays}" Margin="6,0,0,10" ToolTip="Вибрати дату" AutomationProperties.Name="Вибрати дату події"/>
+          <TextBox x:Name="FindingDateInput" Style="{StaticResource FieldBox}" MaxLength="10" AutomationProperties.Name="Дата події"/>
+         </DockPanel>
+         <Popup x:Name="FindingDateMenu" PlacementTarget="{Binding ElementName=FindingDatePick}" Placement="Left" StaysOpen="False" AllowsTransparency="True">
+          <Border Background="{DynamicResource UtilitySurface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="8">
+           <Calendar x:Name="FindingDateCalendar" Language="uk-UA" SelectionMode="SingleDate"/>
+          </Border>
+         </Popup>
+        </StackPanel>
+        <CheckBox x:Name="FindingPinnedInput"><TextBlock x:Name="FindingPinnedLabel" TextWrapping="Wrap"/></CheckBox>
+       </StackPanel>
+      </ScrollViewer>
+      <TextBlock x:Name="FindingError" Grid.Row="1" Foreground="{DynamicResource Accent}" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,5"/>
+      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+       <Button x:Name="FindingCancel" Content="Скасувати" Margin="0,0,8,0"/>
+       <Button x:Name="FindingSave" Style="{StaticResource PrimaryButton}" Content="Зберегти"/>
+      </StackPanel>
+     </Grid>
      <Grid x:Name="RecommendationsPanel" Grid.Row="2" Visibility="Collapsed">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
       <DockPanel Margin="0,0,0,7">
@@ -428,6 +526,37 @@ foreach ($name in @('CheckTasksButton','RecommendationsPanel','RecommendationsBa
     Set-Variable -Name $name -Value $window.FindName($name)
 }
 $BlockList = $window.FindName('BlockList')
+foreach ($name in @('FindingsButton','FindingsHomeSection','FindingsHomeHeader','FindingsHomeTitle','FindingsHomeList','FindingsPanel','FindingsEmpty','FindingsList',
+    'FindingEditorPanel','FindingEditorScroll','FindingEditorTitle','FindingKindProject','FindingKindEvent','FindingImageFrame','FindingImageChoose','FindingImageRemove',
+    'FindingTitleInput','FindingSummaryInput','FindingUrlInput','FindingDateRow','FindingDatePick','FindingDateInput','FindingDateMenu','FindingDateCalendar',
+    'FindingPinnedInput','FindingPinnedLabel','FindingError','FindingCancel','FindingSave')) {
+    Set-Variable -Name $name -Value $window.FindName($name)
+}
+$FindingsButton.ToolTip = $findingsName
+[Windows.Automation.AutomationProperties]::SetName($FindingsButton, $findingsName)
+$FindingsHomeTitle.Text = $findingsName.ToUpper([cultureinfo]::GetCultureInfo('uk-UA'))
+$FindingsHomeHeader.ToolTip = "Відкрити розділ «$findingsName»"
+$FindingPinnedLabel.Text = 'Показувати на головній ★'
+$FindingsEmpty.Text = "Тут поки порожньо. Натисни «Додати», щоб зберегти проєкт або подію з картинкою, посиланням і коротким описом."
+$script:findingsError = ''
+try { $script:findings = Read-PlannerFindings $dataRoot }
+catch {
+    if ($Verify) { throw }
+    $script:findings = @()
+    $script:findingsError = "Не вдалося прочитати $(Get-PlannerFindingsPath $dataRoot). Файл не змінено, а додавання вимкнено, щоб нічого не загубити."
+}
+if (-not $script:findingsError -and [IO.Directory]::Exists((Get-PlannerFindingImageRoot $dataRoot))) {
+    # Pictures picked in an editor that was never saved are tidied up on the next start.
+    $usedImages = @($script:findings | ForEach-Object { $_.Image } | Where-Object { $_ })
+    foreach ($file in [IO.Directory]::GetFiles((Get-PlannerFindingImageRoot $dataRoot))) {
+        $leaf = [IO.Path]::GetFileName($file)
+        if ($usedImages -cnotcontains $leaf) { Remove-PlannerFindingImage $dataRoot $leaf }
+    }
+}
+$script:findingEditor = @{ Id = ''; Original = ''; Image = ''; Imported = [Collections.Generic.List[string]]::new() }
+$script:findingImageCache = @{}
+$script:findingConfirmId = ''
+$script:openFindingLink = { param([string]$url) Start-Process -FilePath $url }
 foreach ($name in @('CarryoverSection','CarryoverToggle','CarryoverGlyph','CarryoverCount','CarryoverList','TodayHeader','TodayEmpty','CarriedProgressBar')) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
@@ -908,6 +1037,7 @@ function Render-Day($day, [bool]$editable = $true) {
     $EmptyDay.Text = if ($editable) { 'Планер поки порожній. Натисни +, щоб почати.' } else { 'Цей планер порожній.' }
     $EmptyDay.Visibility = if ($day.Tasks.Count -eq 0 -and $day.Notes.Count -eq 0 -and $day.Blocks.Count -eq 0) { 'Visible' } else { 'Collapsed' }
     Render-Notes $day
+    Render-FindingsHome ($editable -and $day.Date -ceq $script:planner.ActiveDate)
     Update-Progress $day
 }
 function New-CalendarCard($day) {
@@ -975,6 +1105,360 @@ function Render-Calendar {
     $EmptyFutureCalendar.Visibility = if ($future.Count) { 'Collapsed' } else { 'Visible' }
     $CalendarTotal.Text = "Усього виконано задач: $(Get-PlannerCompletedTotal $script:planner)"
 }
+function Get-FindingImage([string]$name) {
+    if (-not $name) { return $null }
+    if ($script:findingImageCache.ContainsKey($name)) { return $script:findingImageCache[$name] }
+    $image = $null
+    try {
+        $stream = [IO.File]::Open((Join-Path (Get-PlannerFindingImageRoot $dataRoot) $name), 'Open', 'Read', 'Read')
+        try {
+            $decoder = [Windows.Media.Imaging.BitmapDecoder]::Create($stream, 'None', 'OnLoad')
+            # An ICO holds several sizes; the largest one stays sharp on scaled displays.
+            $source = $decoder.Frames | Sort-Object PixelWidth -Descending | Select-Object -First 1
+            $longest = [Math]::Max($source.PixelWidth, $source.PixelHeight)
+            if ($longest -gt 128) { $source = [Windows.Media.Imaging.TransformedBitmap]::new($source, [Windows.Media.ScaleTransform]::new(128.0 / $longest, 128.0 / $longest)) }
+            $image = [Windows.Media.Imaging.WriteableBitmap]::new($source)
+            $image.Freeze()
+        } finally { $stream.Dispose() }
+    } catch { $image = $null }
+    $script:findingImageCache[$name] = $image
+    $image
+}
+function Set-FindingIconContent($frame, [string]$title, [string]$imageName) {
+    $frame.Child = $null
+    $image = Get-FindingImage $imageName
+    if ($image) {
+        $brush = [Windows.Media.ImageBrush]::new($image)
+        $brush.Stretch = 'UniformToFill'
+        [Windows.Media.RenderOptions]::SetBitmapScalingMode($brush, 'HighQuality')
+        $frame.Background = $brush
+        return
+    }
+    # Without a picture the card shows its first letter on a soft colour picked from the title.
+    $palette = @('#F9A8D4', '#C4B5FD', '#93C5FD', '#86EFAC', '#FCD34D', '#FDBA74')
+    $text = $title.Trim()
+    $sum = 0
+    foreach ($char in $text.ToCharArray()) { $sum += [int]$char }
+    $frame.Background = Brush $palette[$sum % $palette.Count]
+    $letter = [Windows.Controls.TextBlock]::new()
+    $letter.Text = if ($text) { [Globalization.StringInfo]::GetNextTextElement($text).ToUpper($culture) } else { '?' }
+    $letter.FontSize = [Math]::Round($frame.Width * 0.46)
+    $letter.FontWeight = 'SemiBold'
+    $letter.Foreground = Brush '#1D1B25'
+    $letter.HorizontalAlignment = 'Center'; $letter.VerticalAlignment = 'Center'
+    $frame.Child = $letter
+}
+function New-FindingIcon($finding, [double]$size) {
+    $frame = [Windows.Controls.Border]::new()
+    $frame.Width = $size; $frame.Height = $size
+    $frame.CornerRadius = [Windows.CornerRadius]::new([Math]::Round($size * 0.24))
+    $frame.VerticalAlignment = 'Top'
+    $frame.ClipToBounds = $true
+    Set-FindingIconContent $frame $finding.Title $finding.Image
+    $frame
+}
+function Format-FindingDate([string]$date, [string]$format = 'd MMMM yyyy') {
+    if (-not $date) { return '' }
+    (Convert-PlannerDate $date).ToString($format, $culture)
+}
+function Format-FindingLink([string]$url) {
+    $uri = [Uri]$url
+    $label = $uri.Host -replace '^www\.', ''
+    $path = $uri.AbsolutePath.TrimEnd('/')
+    if ($path) { $label += [Uri]::UnescapeDataString($path) }
+    $label
+}
+function Open-FindingLink([string]$url) {
+    try {
+        & $script:openFindingLink (ConvertTo-PlannerFindingUrl $url)
+        $SaveStatus.Text = 'Посилання відкрито в браузері'
+    } catch { $SaveStatus.Text = 'Не вдалося відкрити посилання.' }
+}
+function New-FindingText([string]$text, [double]$size, [string]$brush) {
+    $block = [Windows.Controls.TextBlock]::new()
+    $block.Text = $text
+    $block.FontSize = $size
+    $block.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, $brush)
+    $block
+}
+function New-FindingButton([string]$icon, [string]$tip, [string]$name) {
+    $button = [Windows.Controls.Button]::new()
+    $button.Style = $window.Resources['IconButton']
+    $button.Content = $window.Resources[$icon]
+    $button.Width = 27; $button.Height = 27; $button.Padding = [Windows.Thickness]::new(0)
+    $button.ToolTip = $tip
+    [Windows.Automation.AutomationProperties]::SetName($button, "${tip}: $name")
+    $button
+}
+function New-FindingLinkButton($finding) {
+    $link = [Windows.Controls.Button]::new()
+    $link.BorderThickness = [Windows.Thickness]::new(0)
+    $link.Padding = [Windows.Thickness]::new(2,2,4,2)
+    $link.Margin = [Windows.Thickness]::new(-2,4,0,0)
+    $link.HorizontalContentAlignment = 'Left'
+    $link.Tag = $finding.Url
+    $link.ToolTip = $finding.Url
+    [Windows.Automation.AutomationProperties]::SetName($link, "Відкрити посилання: $($finding.Title)")
+    $layout = [Windows.Controls.DockPanel]::new()
+    $glyph = [Windows.Controls.ContentControl]::new()
+    $glyph.Content = $window.Resources['IconExternalLink']
+    $glyph.ContentTemplate = $window.Resources['IconGlyph']
+    $glyph.Focusable = $false
+    $glyph.LayoutTransform = [Windows.Media.ScaleTransform]::new(0.75, 0.75)
+    $glyph.Margin = [Windows.Thickness]::new(0,0,4,0)
+    [void]$layout.Children.Add($glyph)
+    $label = New-FindingText (Format-FindingLink $finding.Url) 12 'Accent'
+    $label.TextTrimming = 'CharacterEllipsis'
+    $label.VerticalAlignment = 'Center'
+    [void]$layout.Children.Add($label)
+    $link.Content = $layout
+    $link.Add_Click({ param($sender) Open-FindingLink ([string]$sender.Tag) })
+    $link
+}
+function New-FindingCard($finding) {
+    $card = [Windows.Controls.Border]::new()
+    $card.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, 'BlockSurface')
+    $card.SetResourceReference([Windows.Controls.Border]::BorderBrushProperty, 'BlockOutline')
+    $card.BorderThickness = [Windows.Thickness]::new(1)
+    $card.CornerRadius = [Windows.CornerRadius]::new(10)
+    $card.Margin = [Windows.Thickness]::new(0,0,0,8)
+    $card.Padding = [Windows.Thickness]::new(10,10,6,10)
+    $card.Tag = $finding.Id
+    $layout = [Windows.Controls.DockPanel]::new()
+    $card.Child = $layout
+    $icon = New-FindingIcon $finding 44
+    $icon.Margin = [Windows.Thickness]::new(0,0,10,0)
+    [Windows.Controls.DockPanel]::SetDock($icon, 'Left')
+    [void]$layout.Children.Add($icon)
+
+    $actions = [Windows.Controls.StackPanel]::new()
+    $actions.Margin = [Windows.Thickness]::new(4,-2,0,0)
+    [Windows.Controls.DockPanel]::SetDock($actions, 'Right')
+    $pin = [Windows.Controls.Button]::new()
+    $pin.Width = 27; $pin.Height = 27; $pin.Padding = [Windows.Thickness]::new(0)
+    $pin.BorderBrush = [Windows.Media.Brushes]::Transparent
+    $pin.FontFamily = 'Segoe UI Symbol'; $pin.FontSize = 15
+    $pin.Content = if ($finding.Pinned) { '★' } else { '☆' }
+    $pin.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, $(if ($finding.Pinned) { 'Accent' } else { 'Muted' }))
+    $pin.ToolTip = if ($finding.Pinned) { 'Прибрати з головної' } else { 'Показувати на головній' }
+    [Windows.Automation.AutomationProperties]::SetName($pin, "$($pin.ToolTip): $($finding.Title)")
+    $pin.Tag = $finding.Id
+    $pin.Add_Click({ param($sender) Set-FindingPinned ([string]$sender.Tag) })
+    $edit = New-FindingButton 'IconPencil' 'Редагувати картку' $finding.Title
+    $edit.Tag = $finding.Id
+    $edit.Add_Click({ param($sender) Show-FindingEditor ([string]$sender.Tag) })
+    $remove = New-FindingButton 'IconTrash2' 'Видалити картку' $finding.Title
+    $remove.Tag = $finding.Id
+    $remove.Add_Click({ param($sender) $script:findingConfirmId = [string]$sender.Tag; Render-Findings })
+    foreach ($button in $pin, $edit, $remove) { [void]$actions.Children.Add($button) }
+    [void]$layout.Children.Add($actions)
+
+    $body = [Windows.Controls.StackPanel]::new()
+    $title = New-FindingText $finding.Title 14 'Ink'
+    $title.FontWeight = 'SemiBold'; $title.TextWrapping = 'Wrap'
+    $title.MaxHeight = 40; $title.TextTrimming = 'CharacterEllipsis'
+    $title.ToolTip = $finding.Title
+    [void]$body.Children.Add($title)
+    $meta = if ($finding.Kind -eq 'event') { 'Подія' } else { 'Проєкт' }
+    if ($finding.Date) { $meta += ' · ' + (Format-FindingDate $finding.Date) }
+    $kind = New-FindingText $meta 11 'Muted'
+    $kind.Margin = [Windows.Thickness]::new(0,1,0,0)
+    [void]$body.Children.Add($kind)
+    if ($finding.Summary) {
+        # Up to three lines here; the whole text stays in the tooltip and the editor.
+        $summary = New-FindingText $finding.Summary 12 'Ink'
+        $summary.TextWrapping = 'Wrap'; $summary.TextTrimming = 'CharacterEllipsis'
+        $summary.LineStackingStrategy = 'BlockLineHeight'; $summary.LineHeight = 16; $summary.MaxHeight = 48
+        $summary.Margin = [Windows.Thickness]::new(0,5,0,0)
+        $summary.ToolTip = $finding.Summary
+        [void]$body.Children.Add($summary)
+    }
+    if ($finding.Url) { [void]$body.Children.Add((New-FindingLinkButton $finding)) }
+    if ($script:findingConfirmId -ceq $finding.Id) {
+        $confirm = [Windows.Controls.WrapPanel]::new()
+        $confirm.Margin = [Windows.Thickness]::new(0,8,0,0)
+        $question = New-FindingText 'Видалити цю картку?' 12 'Ink'
+        $question.VerticalAlignment = 'Center'; $question.Margin = [Windows.Thickness]::new(0,0,8,4)
+        $yes = [Windows.Controls.Button]::new()
+        $yes.Style = $window.Resources['PrimaryButton']
+        $yes.Content = 'Видалити'; $yes.FontSize = 12; $yes.Margin = [Windows.Thickness]::new(0,0,6,4); $yes.Tag = $finding.Id
+        [Windows.Automation.AutomationProperties]::SetName($yes, "Так, видалити: $($finding.Title)")
+        $yes.Add_Click({ param($sender) Remove-FindingCard ([string]$sender.Tag) })
+        $no = [Windows.Controls.Button]::new()
+        $no.Content = 'Скасувати'; $no.FontSize = 12; $no.Margin = [Windows.Thickness]::new(0,0,0,4)
+        $no.Add_Click({ $script:findingConfirmId = ''; Render-Findings })
+        foreach ($part in $question, $yes, $no) { [void]$confirm.Children.Add($part) }
+        [void]$body.Children.Add($confirm)
+        $card.Tag = @{ Id = $finding.Id; Confirm = $yes; Cancel = $no }
+    }
+    [void]$layout.Children.Add($body)
+    $card
+}
+function Render-Findings {
+    $FindingsList.Children.Clear()
+    $items = @(Get-PlannerFindingsOrder $script:findings)
+    foreach ($finding in $items) { [void]$FindingsList.Children.Add((New-FindingCard $finding)) }
+    $FindingsEmpty.Text = if ($script:findingsError) { $script:findingsError } else { 'Тут поки порожньо. Натисни «Додати», щоб зберегти проєкт або подію з картинкою, посиланням і коротким описом.' }
+    $FindingsEmpty.Visibility = if ($script:findingsError -or $items.Count -eq 0) { 'Visible' } else { 'Collapsed' }
+    $projects = @($items | Where-Object Kind -EQ 'project').Count
+    $TaskCount.Text = "Карток: $($items.Count)"
+    $TaskCount.ToolTip = "Проєктів: $projects · Подій: $($items.Count - $projects)"
+}
+function New-FindingHomeRow($finding) {
+    $row = [Windows.Controls.Button]::new()
+    $row.BorderThickness = [Windows.Thickness]::new(0)
+    $row.Padding = [Windows.Thickness]::new(4)
+    $row.Margin = [Windows.Thickness]::new(0,0,0,2)
+    $row.HorizontalContentAlignment = 'Stretch'
+    $row.Tag = $finding.Url
+    $layout = [Windows.Controls.DockPanel]::new()
+    $icon = New-FindingIcon $finding 30
+    $icon.Margin = [Windows.Thickness]::new(0,0,9,0)
+    [Windows.Controls.DockPanel]::SetDock($icon, 'Left')
+    [void]$layout.Children.Add($icon)
+    if ($finding.Url) {
+        $glyph = [Windows.Controls.ContentControl]::new()
+        $glyph.Content = $window.Resources['IconExternalLink']
+        $glyph.ContentTemplate = $window.Resources['IconGlyph']
+        $glyph.Focusable = $false; $glyph.Opacity = 0.7
+        $glyph.LayoutTransform = [Windows.Media.ScaleTransform]::new(0.8, 0.8)
+        $glyph.Margin = [Windows.Thickness]::new(6,0,2,0)
+        [Windows.Controls.DockPanel]::SetDock($glyph, 'Right')
+        [void]$layout.Children.Add($glyph)
+    }
+    $text = [Windows.Controls.StackPanel]::new()
+    $text.VerticalAlignment = 'Center'
+    $title = New-FindingText $finding.Title 13 'Ink'
+    $title.FontWeight = 'SemiBold'; $title.TextTrimming = 'CharacterEllipsis'
+    [void]$text.Children.Add($title)
+    $details = @()
+    if ($finding.Date) { $details += Format-FindingDate $finding.Date 'd MMMM' }
+    if ($finding.Summary) { $details += ($finding.Summary -replace '\s+', ' ') }
+    if ($details.Count) {
+        $line = New-FindingText ($details -join ' · ') 11 'Muted'
+        $line.TextTrimming = 'CharacterEllipsis'
+        [void]$text.Children.Add($line)
+    }
+    [void]$layout.Children.Add($text)
+    $row.Content = $layout
+    $tip = @($finding.Title)
+    if ($finding.Summary) { $tip += $finding.Summary }
+    $tip += if ($finding.Url) { $finding.Url } else { "Відкрити розділ «$findingsName»" }
+    $row.ToolTip = $tip -join [Environment]::NewLine
+    [Windows.Automation.AutomationProperties]::SetName($row, $(if ($finding.Url) { "Відкрити посилання: $($finding.Title)" } else { "$($finding.Title). Відкрити розділ $findingsName" }))
+    $row.Add_Click({ param($sender) if ($sender.Tag) { Open-FindingLink ([string]$sender.Tag) } else { Show-PlannerView 'findings' } })
+    $row
+}
+function Render-FindingsHome([bool]$visible) {
+    $FindingsHomeList.Children.Clear()
+    $items = @(Get-PlannerFindingsOrder $script:findings)
+    # Pinned cards first, topped up with the newest ones: at least three rows, and up to five when more are pinned.
+    $count = [Math]::Min(5, [Math]::Max(3, @($items | Where-Object Pinned).Count))
+    foreach ($finding in ($items | Select-Object -First $count)) { [void]$FindingsHomeList.Children.Add((New-FindingHomeRow $finding)) }
+    $FindingsHomeSection.Visibility = if ($visible -and $items.Count) { 'Visible' } else { 'Collapsed' }
+}
+function Update-FindingEditorImage {
+    Set-FindingIconContent $FindingImageFrame $FindingTitleInput.Text $script:findingEditor.Image
+    $FindingImageRemove.Visibility = if ($script:findingEditor.Image) { 'Visible' } else { 'Collapsed' }
+}
+function Set-FindingKind([string]$kind) {
+    $FindingKindProject.IsChecked = $kind -ne 'event'
+    $FindingKindEvent.IsChecked = $kind -eq 'event'
+    $FindingDateRow.Visibility = if ($kind -eq 'event') { 'Visible' } else { 'Collapsed' }
+}
+function Clear-FindingImports([string]$keep = '') {
+    foreach ($name in @($script:findingEditor.Imported)) {
+        if ($name -cne $keep) { Remove-PlannerFindingImage $dataRoot $name; $script:findingImageCache.Remove($name) }
+    }
+    $script:findingEditor.Imported = [Collections.Generic.List[string]]::new()
+}
+function Show-FindingEditor([string]$id = '') {
+    if ($script:findingsError) { $SaveStatus.Text = 'Розділ лише для читання: файл карток не вдалося прочитати.'; return }
+    $finding = if ($id) { $script:findings | Where-Object Id -CEQ $id | Select-Object -First 1 } else { $null }
+    if ($id -and -not $finding) { return }
+    Clear-FindingImports
+    $script:findingEditor = @{ Id = $id; Original = [string]$finding.Image; Image = [string]$finding.Image; Imported = [Collections.Generic.List[string]]::new() }
+    $FindingEditorTitle.Text = if ($finding) { 'Редагувати картку' } else { 'Нова картка' }
+    $FindingTitleInput.Text = [string]$finding.Title
+    $FindingSummaryInput.Text = [string]$finding.Summary
+    $FindingUrlInput.Text = [string]$finding.Url
+    $FindingDateInput.Text = Format-FindingDate ([string]$finding.Date) 'dd.MM.yyyy'
+    $FindingPinnedInput.IsChecked = $finding.Pinned -eq $true
+    Set-FindingKind ([string]$finding.Kind)
+    $FindingError.Text = ''
+    $FindingSave.IsEnabled = $true
+    Update-FindingEditorImage
+    Show-PlannerView 'finding-editor'
+    $FindingEditorScroll.ScrollToTop()
+    [void]$FindingTitleInput.Focus()
+}
+function Set-FindingEditorImage([string]$sourcePath) {
+    if ($sourcePath) {
+        try {
+            $name = Import-PlannerFindingImage $dataRoot $sourcePath
+            $script:findingEditor.Imported.Add($name)
+            if (-not (Get-FindingImage $name)) { throw 'The picture could not be shown.' }
+        } catch {
+            $FindingError.Text = 'Не вдалося використати файл. Обери картинку PNG, JPG, ICO або GIF до 10 МБ.'
+            return
+        }
+        $script:findingEditor.Image = $name
+    } else { $script:findingEditor.Image = '' }
+    $FindingError.Text = ''
+    Update-FindingEditorImage
+}
+function Close-FindingEditor {
+    Clear-FindingImports
+    $FindingDateMenu.IsOpen = $false
+    Show-PlannerView 'findings'
+}
+function Save-FindingEditor {
+    $editor = $script:findingEditor
+    $title = ($FindingTitleInput.Text -replace '\s+', ' ').Trim()
+    if (-not $title) { $FindingError.Text = 'Додай назву.'; [void]$FindingTitleInput.Focus(); return }
+    try { $url = ConvertTo-PlannerFindingUrl $FindingUrlInput.Text }
+    catch { $FindingError.Text = 'Посилання має бути адресою сайту, наприклад https://example.com.'; [void]$FindingUrlInput.Focus(); return }
+    $kind = if ($FindingKindEvent.IsChecked -eq $true) { 'event' } else { 'project' }
+    $date = ''
+    $dateText = $FindingDateInput.Text.Trim()
+    if ($kind -eq 'event' -and $dateText) {
+        $parsed = [datetime]::MinValue
+        if (-not [datetime]::TryParseExact($dateText, [string[]]@('d.M.yyyy', 'dd.MM.yyyy', 'yyyy-MM-dd'), [cultureinfo]::InvariantCulture, 'None', [ref]$parsed)) {
+            $FindingError.Text = 'Дату записуй як ДД.ММ.РРРР або вибери її в календарі.'; [void]$FindingDateInput.Focus(); return
+        }
+        $date = $parsed.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)
+    }
+    $finding = @{ Id = $editor.Id; Kind = $kind; Title = $title; Summary = $FindingSummaryInput.Text; Url = $url; Date = $date; Image = $editor.Image; Pinned = $FindingPinnedInput.IsChecked -eq $true }
+    try { $result = Set-PlannerFinding -Root $dataRoot -Items $script:findings -Finding $finding -Now (Get-PlannerNow) }
+    catch { $FindingError.Text = 'Не вдалося зберегти. Усе введене залишилося в полях — спробуй ще раз.'; return }
+    $script:findings = $result.Items
+    Clear-FindingImports $result.Finding.Image
+    if ($editor.Original -and $editor.Original -cne $result.Finding.Image) {
+        Remove-PlannerFindingImage $dataRoot $editor.Original
+        $script:findingImageCache.Remove($editor.Original)
+    }
+    Close-FindingEditor
+    $SaveStatus.Text = 'Картку збережено'
+}
+function Set-FindingPinned([string]$id) {
+    $finding = $script:findings | Where-Object Id -CEQ $id | Select-Object -First 1
+    if (-not $finding -or $script:findingsError) { return }
+    $next = @{} + $finding
+    $next.Pinned = -not $finding.Pinned
+    try { $script:findings = (Set-PlannerFinding -Root $dataRoot -Items $script:findings -Finding $next -Now (Get-PlannerNow)).Items }
+    catch { $SaveStatus.Text = 'Не вдалося зберегти зміну. Спробуй ще раз.'; return }
+    Render-Findings
+    $SaveStatus.Text = if ($next.Pinned) { 'Картку показано на головній' } else { 'Картку прибрано з головної' }
+}
+function Remove-FindingCard([string]$id) {
+    try { $result = Remove-PlannerFinding -Root $dataRoot -Items $script:findings -Id $id }
+    catch { $SaveStatus.Text = 'Не вдалося видалити картку. Спробуй ще раз.'; return }
+    $script:findings = $result.Items
+    $script:findingConfirmId = ''
+    if ($result.Removed.Image) { $script:findingImageCache.Remove($result.Removed.Image) }
+    Render-Findings
+    $SaveStatus.Text = 'Картку видалено'
+}
 function Show-PlanDatePicker {
     if ((Sync-ActiveDay) -eq 'blocked') { return }
     if ($script:currentView -ne 'calendar') { Show-PlannerView 'calendar' }
@@ -1029,10 +1513,14 @@ function Show-PlannerView([string]$view) {
     $AddMenu.IsOpen = $false
     $PlanDateMenu.IsOpen = $false
     $dayVisible = $view -in @('today', 'archive', 'future')
-    $DateLabel.Visibility = if ($view -eq 'calendar') { 'Collapsed' } else { 'Visible' }
-    $TaskCount.Visibility = if ($view -in @('today', 'editor')) { 'Visible' } else { 'Collapsed' }
-    $TodayButton.Visibility = if ($view -eq 'calendar') { 'Visible' } else { 'Collapsed' }
-    $JournalButton.Visibility = $TodayButton.Visibility
+    $DateLabel.Visibility = if ($view -in @('calendar', 'findings')) { 'Collapsed' } else { 'Visible' }
+    $TaskCount.Visibility = if ($view -in @('today', 'editor', 'findings')) { 'Visible' } else { 'Collapsed' }
+    $TodayButton.Visibility = if ($view -in @('calendar', 'findings')) { 'Visible' } else { 'Collapsed' }
+    $JournalButton.Visibility = if ($view -eq 'calendar') { 'Visible' } else { 'Collapsed' }
+    $FindingsPanel.Visibility = if ($view -eq 'findings') { 'Visible' } else { 'Collapsed' }
+    $FindingEditorPanel.Visibility = if ($view -eq 'finding-editor') { 'Visible' } else { 'Collapsed' }
+    $FindingDateMenu.IsOpen = $false
+    $TaskCount.ToolTip = $null
     $ProgressPanel.Visibility = if ($dayVisible) { 'Visible' } else { 'Collapsed' }
     $TaskScroll.Visibility = if ($dayVisible) { 'Visible' } else { 'Collapsed' }
     $CalendarPanel.Visibility = if ($view -eq 'calendar') { 'Visible' } else { 'Collapsed' }
@@ -1041,8 +1529,8 @@ function Show-PlannerView([string]$view) {
     $CheckTasksButton.Visibility = if ($view -eq 'today') { 'Visible' } else { 'Collapsed' }
     $RecommendationsPanel.Visibility = if ($view -eq 'recommendations') { 'Visible' } else { 'Collapsed' }
     $AddButton.Visibility = if ($view -eq 'recommendations') { 'Collapsed' } else { 'Visible' }
-    $AddButton.IsEnabled = $view -ne 'editor'
-    $AddButton.ToolTip = if ($view -eq 'future') { 'Додати до запланованого дня' } else { 'Додати до сьогоднішнього планера' }
+    $AddButton.IsEnabled = $view -notin @('editor', 'finding-editor') -and -not ($view -eq 'findings' -and $script:findingsError)
+    $AddButton.ToolTip = if ($view -eq 'future') { 'Додати до запланованого дня' } elseif ($view -eq 'findings') { "Додати картку в «$findingsName»" } else { 'Додати до сьогоднішнього планера' }
     $BackToCalendar.Visibility = if ($view -in @('archive', 'future')) { 'Visible' } else { 'Collapsed' }
     switch ($view) {
         today { Render-Day $script:planner.Days[$script:planner.ActiveDate]; $TaskScroll.ScrollToTop() }
@@ -1054,6 +1542,8 @@ function Show-PlannerView([string]$view) {
         }
         calendar { $DayLabel.Text = 'Календар'; Render-Calendar }
         settings { $DayLabel.Text = 'Налаштування'; $DateLabel.Text = 'Оформлення планера' }
+        'findings' { $DayLabel.Text = $findingsName; $script:findingConfirmId = ''; Render-Findings; $FindingsPanel.ScrollToTop() }
+        'finding-editor' { $DayLabel.Text = $findingsName; $DateLabel.Text = 'Проєкт або подія' }
         recommendations {
             $DayLabel.Text = 'Задачі на сьогодні'
             $DateLabel.Text = 'Пропозиції Orca'
@@ -1558,6 +2048,41 @@ $SettingsButton.Add_Click({
 $CalendarButton.Add_Click({
     if ($script:currentView -eq 'calendar') { Show-PlannerView 'today' } else { Show-PlannerView 'calendar' }
 })
+$FindingsButton.Add_Click({
+    if ($script:currentView -in @('findings', 'finding-editor')) { Show-PlannerView 'today' } else { Show-PlannerView 'findings' }
+})
+$FindingsHomeHeader.Add_Click({ Show-PlannerView 'findings' })
+$FindingKindProject.Add_Click({ Set-FindingKind 'project' })
+$FindingKindEvent.Add_Click({ Set-FindingKind 'event' })
+$FindingTitleInput.Add_TextChanged({ if (-not $script:findingEditor.Image) { Update-FindingEditorImage } })
+$FindingImageChoose.Add_Click({
+    $dialog = [Microsoft.Win32.OpenFileDialog]::new()
+    $dialog.Title = 'Вибрати іконку або картинку'
+    $dialog.Filter = 'Картинки (*.png;*.jpg;*.jpeg;*.ico;*.gif)|*.png;*.jpg;*.jpeg;*.ico;*.gif'
+    if ($dialog.ShowDialog($window)) { Set-FindingEditorImage $dialog.FileName }
+})
+$FindingImageRemove.Add_Click({ Set-FindingEditorImage '' })
+$FindingDatePick.Add_Click({
+    $parsed = [datetime]::MinValue
+    $FindingDateCalendar.SelectedDate = $null
+    if ([datetime]::TryParseExact($FindingDateInput.Text.Trim(), [string[]]@('d.M.yyyy', 'dd.MM.yyyy'), [cultureinfo]::InvariantCulture, 'None', [ref]$parsed)) {
+        $FindingDateCalendar.SelectedDate = $parsed; $FindingDateCalendar.DisplayDate = $parsed
+    } else { $FindingDateCalendar.DisplayDate = (Get-PlannerNow).Date }
+    $FindingDateMenu.IsOpen = $true
+    [void]$FindingDateCalendar.Focus()
+})
+$FindingDateCalendar.Add_SelectedDatesChanged({
+    if ($null -eq $FindingDateCalendar.SelectedDate -or -not $FindingDateMenu.IsOpen) { return }
+    $FindingDateInput.Text = $FindingDateCalendar.SelectedDate.ToString('dd.MM.yyyy', [cultureinfo]::InvariantCulture)
+    $FindingDateMenu.IsOpen = $false
+    [void]$FindingDateInput.Focus()
+})
+$FindingDateMenu.Add_PreviewKeyDown({
+    param($sender, $eventArgs)
+    if ($eventArgs.Key -eq 'Escape') { $FindingDateMenu.IsOpen = $false; [void]$FindingDatePick.Focus(); $eventArgs.Handled = $true }
+})
+$FindingSave.Add_Click({ Save-FindingEditor })
+$FindingCancel.Add_Click({ Close-FindingEditor })
 $BackToCalendar.Add_Click({ Show-PlannerView 'calendar' })
 $TodayButton.Add_Click({ Show-PlannerView 'today' })
 $PlanButton.Add_Click({ Show-PlanDatePicker })
@@ -1576,7 +2101,7 @@ $CarryoverToggle.Add_Click({
 $RecommendationsRefresh.Add_Click({ Open-OrcaPlan $true })
 $RecommendationsBack.Add_Click({ Show-PlannerView 'today'; [void]$CheckTasksButton.Focus() })
 $RecommendationsAdd.Add_Click({ Save-OrcaPlanSelection })
-$AddButton.Add_Click({ $AddMenu.IsOpen = -not $AddMenu.IsOpen; if ($AddMenu.IsOpen) { [void]$AddTaskType.Focus() } })
+$AddButton.Add_Click({ if ($script:currentView -eq 'findings') { Show-FindingEditor; return }; $AddMenu.IsOpen = -not $AddMenu.IsOpen; if ($AddMenu.IsOpen) { [void]$AddTaskType.Focus() } })
 $AddMenu.Add_KeyDown({ param($sender, $eventArgs) if ($eventArgs.Key -eq 'Escape') { $AddMenu.IsOpen = $false; [void]$AddButton.Focus() } })
 $AddTaskType.Add_Click({ $AddMenu.IsOpen = $false; Show-Editor 'create_task' })
 $AddNoteType.Add_Click({ $AddMenu.IsOpen = $false; Show-Editor 'create_note' })
@@ -2564,6 +3089,153 @@ if ($Verify) {
     if ($script:currentView -ne 'today' -or $script:planner.Days[$afterRollover].Tasks[0].Text -cne $savedTask.Text) {
         throw 'Closing an archived edit did not preserve the archive and return to today.'
     }
+
+    $findingImages = Get-PlannerFindingImageRoot $dataRoot
+    function Get-VerifyFindingFiles { if ([IO.Directory]::Exists($findingImages)) { @([IO.Directory]::GetFiles($findingImages) | ForEach-Object { [IO.Path]::GetFileName($_) }) } else { @() } }
+    $openedLinks = [Collections.Generic.List[string]]::new()
+    $script:openFindingLink = { param([string]$url) $openedLinks.Add($url) }
+    $window.Width = 430; $window.Height = 540
+    Show-PlannerView 'today'; $window.UpdateLayout()
+    if ($FindingsHomeSection.Visibility -ne 'Collapsed' -or $FindingsButton.ToolTip -cne $findingsName) { throw 'An empty findings section must stay off the home page.' }
+    $FindingsButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:currentView -ne 'findings' -or $DayLabel.Text -cne $findingsName -or $FindingsEmpty.Visibility -ne 'Visible' -or
+        $TodayButton.Visibility -ne 'Visible' -or $JournalButton.Visibility -ne 'Collapsed') { throw 'The findings tab did not open empty.' }
+    $AddButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:currentView -ne 'finding-editor' -or $AddMenu.IsOpen -or $FindingKindProject.IsChecked -ne $true -or $FindingDateRow.Visibility -ne 'Collapsed' -or
+        $FindingImageFrame.Child -isnot [Windows.Controls.TextBlock]) { throw 'Add did not open a blank project editor.' }
+    $FindingSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:currentView -ne 'finding-editor' -or -not $FindingError.Text -or [IO.File]::Exists((Get-PlannerFindingsPath $dataRoot))) { throw 'A card without a title was accepted.' }
+    $longWord = 'Довжелезнесловобезпробілів' * 6
+    $longSummary = ("$longWord " + ('Коротка інформація про проєкт, яка явно довша за три рядки картки. ' * 4)).Substring(0, 300)
+    $FindingTitleInput.Text = 'Lofi radio — ' + ('дуже довга назва проєкту ' * 4).Trim()
+    $FindingSummaryInput.Text = $longSummary
+    $FindingUrlInput.Text = 'javascript:alert(1)'
+    $FindingSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:findings.Count -ne 0 -or $FindingError.Text -notmatch 'https') { throw 'An unsafe link was accepted.' }
+    $FindingUrlInput.Text = 'github.com/example/lofi'
+    $findingPng = Join-Path $PSScriptRoot 'finding.png'
+    Write-VerificationBitmap $fixtureBitmap $findingPng
+    $badFinding = Join-Path $PSScriptRoot 'finding-broken.png'
+    [IO.File]::WriteAllText($badFinding, 'not an image')
+    Set-FindingEditorImage $badFinding
+    if ($script:findingEditor.Image -or $FindingError.Text -notmatch 'PNG' -or (Get-VerifyFindingFiles).Count) { throw 'A broken picture was accepted.' }
+    Set-FindingEditorImage $findingPng
+    $firstImage = $script:findingEditor.Image
+    if ($firstImage -notmatch '^[a-f0-9]{32}\.png$' -or $FindingImageFrame.Background -isnot [Windows.Media.ImageBrush] -or $FindingImageRemove.Visibility -ne 'Visible') { throw 'The picture preview failed.' }
+    Save-VerificationPreview 'preview-finding-editor.png'
+    $FindingSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $first = $script:findings[0]
+    if ($script:currentView -ne 'findings' -or $script:findings.Count -ne 1 -or $first.Url -cne 'https://github.com/example/lofi' -or $first.Summary -cne $longSummary -or
+        $first.Kind -ne 'project' -or $first.Image -cne $firstImage -or ((Get-VerifyFindingFiles) -join ',') -cne $firstImage -or $FindingsList.Children.Count -ne 1) { throw "Saving a project card failed: $($FindingError.Text)" }
+    [IO.File]::Delete($findingPng)
+    $script:findingImageCache = @{}
+    Render-Findings
+    if ($FindingsList.Children[0].Child.Children[0].Background -isnot [Windows.Media.ImageBrush]) { throw 'The card picture depends on the original file.' }
+
+    $AddButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $FindingKindEvent.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($FindingKindProject.IsChecked -or $FindingDateRow.Visibility -ne 'Visible') { throw 'Switching to an event failed.' }
+    $FindingTitleInput.Text = 'ёлка у друзів'
+    $FindingSummaryInput.Text = "Зустріч`r`nо 19:00"
+    $FindingDateInput.Text = '31.02.2027'
+    $FindingSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:findings.Count -ne 1 -or $FindingError.Text -notmatch 'ДД.ММ.РРРР') { throw 'An invalid event date was accepted.' }
+    $FindingDateInput.Text = '14.1.2027'
+    $FindingPinnedInput.IsChecked = $true
+    $FindingSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $eventCard = $script:findings | Where-Object Kind -EQ 'event'
+    $topCard = $FindingsList.Children[0].Child
+    if ($script:findings.Count -ne 2 -or $eventCard.Date -cne '2027-01-14' -or -not $eventCard.Pinned -or $eventCard.Url -or $eventCard.Image -or
+        $topCard.Children[0].Child.Text -cne 'Ё' -or $topCard.Children[2].Children[1].Text -notmatch '^Подія · 14 січня 2027$' -or $topCard.Children[2].Children.Count -ne 3) { throw 'The pinned event without a picture or link was not shown first.' }
+
+    $AddButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $FindingTitleInput.Text = 'Скасована картка'
+    $findingGif = Join-Path $PSScriptRoot 'finding.gif'
+    $gifEncoder = [Windows.Media.Imaging.GifBitmapEncoder]::new()
+    $gifEncoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($fixtureBitmap))
+    $gifStream = [IO.File]::Create($findingGif)
+    try { $gifEncoder.Save($gifStream) } finally { $gifStream.Dispose() }
+    Set-FindingEditorImage $findingGif
+    if ($script:findingEditor.Image -notmatch '\.gif$' -or (Get-VerifyFindingFiles).Count -ne 2) { throw 'GIF import failed.' }
+    $FindingCancel.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:findings.Count -ne 2 -or ((Get-VerifyFindingFiles) -join ',') -cne $firstImage -or $script:currentView -ne 'findings') { throw 'Cancel kept the card or its picture.' }
+
+    $projectRow = @($FindingsList.Children | Where-Object { $_.Tag -ceq $first.Id })[0]
+    $projectRow.Child.Children[1].Children[1].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:currentView -ne 'finding-editor' -or $FindingTitleInput.Text -cne $first.Title -or $FindingUrlInput.Text -cne $first.Url -or
+        $FindingSummaryInput.Text -cne $longSummary -or $script:findingEditor.Image -cne $firstImage) { throw 'The editor did not open with the saved card.' }
+    $FindingTitleInput.Text = 'Lofi radio'
+    Set-FindingEditorImage $photoJpeg
+    $secondImage = $script:findingEditor.Image
+    $FindingSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $first = $script:findings | Where-Object Id -CEQ $first.Id
+    if ($first.Title -cne 'Lofi radio' -or $first.Image -cne $secondImage -or $secondImage -notmatch '\.jpg$' -or ((Get-VerifyFindingFiles) -join ',') -cne $secondImage -or
+        $script:findings.Count -ne 2) { throw 'Editing did not replace the card and its picture.' }
+
+    $projectRow = @($FindingsList.Children | Where-Object { $_.Tag -ceq $first.Id })[0]
+    $projectRow.Child.Children[2].Children[3].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if (($openedLinks -join ',') -cne 'https://github.com/example/lofi') { throw 'The card link did not open.' }
+    $window.Width = 340; $window.Height = 420; $window.UpdateLayout()
+    foreach ($row in $FindingsList.Children) {
+        $summaryLine = @($row.Child.Children[2].Children | Where-Object { $_.ToolTip -ceq $longSummary })
+        if ($row.ActualWidth -gt $FindingsList.ActualWidth + 0.5 -or $row.Child.Children[1].ActualWidth -le 0 -or
+            ($summaryLine.Count -and $summaryLine[0].ActualHeight -gt 48.5)) { throw 'A long card broke the layout at the minimum size.' }
+    }
+    Save-VerificationPreview 'preview-findings-small.png'
+    $window.Width = 430; $window.Height = 540; $window.UpdateLayout()
+    Save-VerificationPreview 'preview-findings.png'
+
+    $projectRow.Child.Children[1].Children[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if (-not ($script:findings | Where-Object Id -CEQ $first.Id).Pinned -or -not ((Read-PlannerFindings $dataRoot) | Where-Object Id -CEQ $first.Id).Pinned) { throw "Pinning did not persist: $($SaveStatus.Text)" }
+    $TodayButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $window.UpdateLayout()
+    if ($script:currentView -ne 'today' -or $FindingsHomeSection.Visibility -ne 'Visible' -or $FindingsHomeList.Children.Count -ne 2 -or
+        $FindingsHomeTitle.Text -cne $findingsName.ToUpper($culture) -or $TaskScroll.Visibility -ne 'Visible' -or
+        [Array]::IndexOf(@($Tasks.Children), $FindingsHomeSection) -le [Array]::IndexOf(@($Tasks.Children), $NotesSection)) { throw 'The home page does not list the cards after the plan.' }
+    $FindingsHomeSection.BringIntoView(); $window.UpdateLayout()
+    Save-VerificationPreview 'preview-findings-home.png'
+    $homeEvent = @($FindingsHomeList.Children | Where-Object { -not $_.Tag })[0]
+    $homeEvent.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:currentView -ne 'findings') { throw 'A card without a link did not open the tab.' }
+    $TodayButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    @($FindingsHomeList.Children | Where-Object { $_.Tag })[0].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $FindingsHomeHeader.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($openedLinks.Count -ne 2 -or $script:currentView -ne 'findings') { throw 'The home rows or heading did not open their targets.' }
+    Show-PlannerView 'archive'
+    if ($FindingsHomeSection.Visibility -ne 'Collapsed') { throw 'Findings leaked into an archived day.' }
+    Show-PlannerView 'findings'
+
+    $reloadedFindings = Read-PlannerFindings $dataRoot
+    if ($reloadedFindings.Count -ne 2 -or ($reloadedFindings | Where-Object Kind -EQ 'event').Summary -cne "Зустріч`nо 19:00" -or
+        ($reloadedFindings | Where-Object Id -CEQ $first.Id).Image -cne $secondImage) { throw 'Cards did not survive a restart.' }
+    $script:findings = $reloadedFindings; $script:findingImageCache = @{}
+    Render-Findings
+
+    $eventRow = @($FindingsList.Children | Where-Object { $_.Tag -ceq $eventCard.Id })[0]
+    $eventRow.Child.Children[1].Children[2].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $eventRow = @($FindingsList.Children | Where-Object { $_.Tag.Id -ceq $eventCard.Id })[0]
+    if (-not $eventRow -or $script:findings.Count -ne 2) { throw 'Delete did not ask for confirmation.' }
+    $eventRow.Tag.Cancel.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:findings.Count -ne 2 -or @($FindingsList.Children | Where-Object { $_.Tag -is [hashtable] }).Count) { throw 'Cancelling a delete changed the cards.' }
+    $projectRow = @($FindingsList.Children | Where-Object { $_.Tag -ceq $first.Id })[0]
+    $projectRow.Child.Children[1].Children[2].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    @($FindingsList.Children | Where-Object { $_.Tag -is [hashtable] })[0].Tag.Confirm.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:findings.Count -ne 1 -or (Read-PlannerFindings $dataRoot).Count -ne 1 -or (Get-VerifyFindingFiles).Count -ne 0 -or $SaveStatus.Text -cne 'Картку видалено') { throw 'Confirmed delete did not remove the card and picture.' }
+
+    $findingsFile = Get-PlannerFindingsPath $dataRoot
+    $findingsLock = [IO.File]::Open($findingsFile, 'Open', 'Read', 'Read')
+    try {
+        $AddButton.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+        $FindingTitleInput.Text = 'Не збережеться'
+        $FindingSave.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+        if ($script:currentView -ne 'finding-editor' -or $FindingTitleInput.Text -cne 'Не збережеться' -or $script:findings.Count -ne 1) { throw 'A failed card save lost the draft.' }
+    } finally { $findingsLock.Dispose() }
+    $FindingCancel.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    [IO.File]::WriteAllText($findingsFile, '{broken')
+    $rejected = $false
+    try { $null = Read-PlannerFindings $dataRoot } catch { $rejected = $true }
+    if (-not $rejected -or [IO.File]::ReadAllText($findingsFile) -cne '{broken') { throw 'A damaged findings file was not protected.' }
+    'PASS: findings tab and home block: add, edit, pin, confirmed delete, project and event cards, local PNG/JPEG/GIF copies, placeholder letter, safe links, long text at minimum size, restart and damaged file'
 
     $window.Close()
     'PASS: repeatable WPF task lifecycle, notes, atomic save failure, legacy migration, protected corrupt data, window appearance and position'

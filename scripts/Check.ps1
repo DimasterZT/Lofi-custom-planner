@@ -26,6 +26,7 @@ try {
     Copy-Item -LiteralPath $appPath -Destination $isolatedApp
     Copy-Item -LiteralPath (Join-Path $repoRoot 'src\PlannerStore.psm1') -Destination $testSource
     Copy-Item -LiteralPath (Join-Path $repoRoot 'src\OrcaPlan.psm1') -Destination $testSource
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'src\FindingsStore.psm1') -Destination $testSource
     $testAssets = Join-Path $testSource 'assets'
     [void][IO.Directory]::CreateDirectory($testAssets)
     foreach ($cursor in 'grab.cur','grabbing.cur') {
