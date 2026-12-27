@@ -8,9 +8,29 @@ if (-not $Verify) {
     if (-not $created) { $instanceMutex.Dispose(); exit 17 }
 }
 Import-Module (Join-Path $PSScriptRoot 'PlannerStore.psm1') -ErrorAction Stop
+Import-Module (Join-Path $PSScriptRoot 'PlannerIcon.psm1') -ErrorAction Stop
 $orcaPlanModule = Join-Path $PSScriptRoot 'OrcaPlan.psm1'
 $dataRoot = Join-Path $PSScriptRoot 'planner-data'
 $settingsPath = Join-Path $PSScriptRoot 'appearance.json'
+# The window carries its own AppUserModelID and icon, so Windows shows and pins the planner apart from PowerShell.
+$plannerAppId = 'LofiCustomPlanner.Planner'
+$plannerIconRoot = Join-Path $PSScriptRoot 'assets\icons'
+$customIconRoot = Join-Path $dataRoot 'icons'
+$plannerIconPresets = [ordered]@{ planner = 'Синя'; pink = 'Рожева'; moon = 'Нічна'; light = 'Світла' }
+$powershellExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$plannerLauncher = Join-Path (Split-Path $PSScriptRoot -Parent) 'Run.ps1'
+$plannerScriptPaths = @($PSCommandPath)
+if ([IO.File]::Exists($plannerLauncher)) {
+    $plannerScriptPaths += $plannerLauncher
+    $relaunchArguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $plannerLauncher + '"'
+} else {
+    $plannerLauncher = $PSCommandPath
+    $relaunchArguments = '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"'
+}
+$script:desktopFolder = [Environment]::GetFolderPath('Desktop')
+$script:shortcutFolders = if ($Verify) { @() } else {
+    @($script:desktopFolder, (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'), [Environment]::GetFolderPath('Programs'))
+}
 $legacyTasks = @(
     @{ Id = 'call-0900'; Text = '09:00 · Спланувати день' }
     @{ Id = 'food'; Text = 'Вийти на прогулянку' }
@@ -30,7 +50,7 @@ try {
     exit 1
 }
 function Read-Preferences {
-    $prefs = @{ Theme='Dark'; Accent='#EC4899'; LightCanvas='#F7F5FA'; DarkCanvas='#1D1B25'; Rounded=$true; Topmost=$true; BackgroundImage=$null; BackgroundBlur=0; CarryoverCollapsed=$false }
+    $prefs = @{ Theme='Dark'; Accent='#EC4899'; LightCanvas='#F7F5FA'; DarkCanvas='#1D1B25'; Rounded=$true; Topmost=$true; BackgroundImage=$null; BackgroundBlur=0; CarryoverCollapsed=$false; AppIcon='planner' }
     if (-not [IO.File]::Exists($settingsPath)) { return $prefs }
     try {
         $loaded = Get-Content -LiteralPath $settingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -44,6 +64,7 @@ function Read-Preferences {
             }
         }
         if ($loaded.BackgroundImage -is [string] -and $loaded.BackgroundImage -cmatch '^[a-f0-9]{32}\.(png|jpg)$') { $prefs.BackgroundImage = $loaded.BackgroundImage }
+        if ($loaded.AppIcon -is [string] -and ($plannerIconPresets.Contains($loaded.AppIcon) -or $loaded.AppIcon -cmatch '^[a-f0-9]{32}\.ico$')) { $prefs.AppIcon = $loaded.AppIcon }
         if ($loaded.BackgroundBlur -is [int] -and $loaded.BackgroundBlur -ge 0 -and $loaded.BackgroundBlur -le 100) { $prefs.BackgroundBlur = $loaded.BackgroundBlur }
     } catch {}
     $prefs
@@ -461,6 +482,14 @@ Import-Module (Join-Path $PSScriptRoot 'FindingsStore.psm1') -ErrorAction Stop
         <DockPanel><TextBlock x:Name="BlurValue" DockPanel.Dock="Right" Margin="8,0,0,0" Foreground="{DynamicResource Muted}"/><TextBlock Text="Розмиття" Foreground="{DynamicResource Ink}"/></DockPanel>
         <Slider x:Name="BlurSlider" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10" Margin="0,4,0,0" AutomationProperties.Name="Розмиття фонової картинки"/>
        </StackPanel>
+       <TextBlock Text="Іконка планера" Foreground="{DynamicResource Ink}" FontSize="13"/>
+       <TextBlock Text="Панель задач, Alt+Tab і ярлики планера" Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,3,0,7"/>
+       <WrapPanel x:Name="IconChoices" Margin="0,0,0,2"/>
+       <WrapPanel Margin="0,0,0,12">
+        <Button x:Name="IconChoose" Content="Вибрати свій файл…" Margin="0,0,6,4" ToolTip="Іконка ICO або картинка PNG"/>
+        <Button x:Name="IconReset" Content="Скинути на стандартну" Margin="0,0,6,4"/>
+        <Button x:Name="IconShortcut" Content="Ярлик на робочий стіл" Margin="0,0,0,4" ToolTip="Ярлик «Lofi Planner» з цією іконкою. Його можна закріпити на панелі задач"/>
+       </WrapPanel>
        <CheckBox x:Name="RoundedToggle"><TextBlock Text="Заокруглені кути" TextWrapping="Wrap"/></CheckBox>
        <TextBlock Text="Вимкни для прямих кутів вікна" Foreground="{DynamicResource Muted}" FontSize="11" Margin="26,0,0,12"/>
       </StackPanel></ScrollViewer>
@@ -518,7 +547,7 @@ foreach ($name in @('Glass','Paper','ThemeButton','SettingsButton','MinimizeButt
 foreach ($name in @('DayToolbar','ProgressPanel','CalendarButton','BackToCalendar','CalendarPanel','TodayButton','JournalButton','CalendarScroll','EmptyCalendar','CalendarCards','CalendarTotal','PlanButton','PlanDateMenu','PlanDateCalendar','OpenPlannedDay','FutureCalendarScroll','EmptyFutureCalendar','FutureCalendarCards')) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
-foreach ($name in @('BackgroundLayer','BackgroundPhoto','BackgroundChoose','BackgroundRemove','BlurControls','BlurSlider','BlurValue','SettingsScroll')) {
+foreach ($name in @('BackgroundLayer','BackgroundPhoto','BackgroundChoose','BackgroundRemove','BlurControls','BlurSlider','BlurValue','SettingsScroll','IconChoices','IconChoose','IconReset','IconShortcut')) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
 $AddBlockType = $window.FindName('AddBlockType')
@@ -582,6 +611,7 @@ $script:archiveDate = ''
 $script:futureDate = ''
 $script:clockProblem = ''
 $script:pendingBlur = $null
+$script:identityApplied = $false
 $script:loadingBlur = $false
 $blurTimer = [Windows.Threading.DispatcherTimer]::new()
 $blurTimer.Interval = [TimeSpan]::FromMilliseconds(320)
@@ -1963,6 +1993,94 @@ function Set-BackgroundImage([string]$sourcePath) {
 function Remove-BackgroundFile([string]$path) {
     if ($path) { try { [IO.File]::Delete($path) } catch { Write-Verbose "Could not remove unused background file: $($_.Exception.Message)" } }
 }
+function Get-PlannerIconPath([string]$key) {
+    if ($plannerIconPresets.Contains($key)) { Join-Path $plannerIconRoot "$key.ico" } else { Join-Path $customIconRoot $key }
+}
+function New-IconChoice([string]$key, [string]$label) {
+    $button = [Windows.Controls.Button]::new()
+    $button.Width = 46; $button.Height = 46; $button.Padding = [Windows.Thickness]::new(0); $button.Margin = [Windows.Thickness]::new(0,0,6,6)
+    $button.Tag = $key; $button.ToolTip = $label
+    [Windows.Automation.AutomationProperties]::SetName($button, "Іконка: $label")
+    $image = [Windows.Controls.Image]::new(); $image.Width = 30; $image.Height = 30
+    [Windows.Media.RenderOptions]::SetBitmapScalingMode($image, 'HighQuality')
+    try { $image.Source = Get-PlannerIconPreview (Read-PlannerIcon (Get-PlannerIconPath $key)) 64 } catch { $button.Content = '?' }
+    if ($image.Source) { $button.Content = $image }
+    if ($key -ceq $script:prefs.AppIcon) {
+        $button.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, 'Accent')
+        $button.BorderThickness = [Windows.Thickness]::new(2)
+        $button.ToolTip = "$label (вибрано)"
+    }
+    $button.Add_Click({ param($sender) Set-PlannerIcon ([string]$sender.Tag) })
+    $button
+}
+function Render-IconChoices {
+    $IconChoices.Children.Clear()
+    foreach ($key in $plannerIconPresets.Keys) { [void]$IconChoices.Children.Add((New-IconChoice $key $plannerIconPresets[$key])) }
+    if (-not $plannerIconPresets.Contains($script:prefs.AppIcon)) { [void]$IconChoices.Children.Add((New-IconChoice $script:prefs.AppIcon 'Свій файл')) }
+    $IconReset.IsEnabled = $script:prefs.AppIcon -cne 'planner'
+}
+function Apply-PlannerIcon {
+    $path = Get-PlannerIconPath $script:prefs.AppIcon
+    try { $decoder = Read-PlannerIcon $path }
+    catch {
+        $path = Get-PlannerIconPath 'planner'
+        $decoder = Read-PlannerIcon $path
+        $SaveStatus.Text = 'Іконку планера не знайдено або пошкоджено. Показано стандартну.'
+    }
+    # A frame from the icon decoder lets WPF pick the matching size for the taskbar, Alt+Tab and title.
+    $window.Icon = $decoder.Frames[0]
+    $script:plannerIconPath = $path
+    try {
+        Set-PlannerWindowIdentity -Handle $script:windowHandle -AppId $plannerAppId -Command ('"' + $powershellExe + '" ' + $relaunchArguments) -Name 'Lofi Planner' -IconPath $path -Refresh:$script:identityApplied
+        # The taskbar keeps the first icon of a running button; re-adding the button shows the new one without a restart.
+        if ($script:identityApplied -and $window.IsVisible) { $window.ShowInTaskbar = $false; $window.ShowInTaskbar = $true }
+        $script:identityApplied = $true
+    } catch { if ($Verify) { throw }; Write-Verbose "Could not set the taskbar identity: $($_.Exception.Message)" }
+    Render-IconChoices
+}
+function Sync-PlannerShortcuts {
+    try { Update-PlannerShortcuts -Folders $script:shortcutFolders -IconPath $script:plannerIconPath -AppId $plannerAppId -ScriptPaths $plannerScriptPaths }
+    catch { Write-Verbose "Could not update planner shortcuts: $($_.Exception.Message)"; 0 }
+}
+function Set-PlannerIcon([string]$key, [string]$sourcePath = '') {
+    $old = $script:prefs.AppIcon
+    if (-not $sourcePath -and $key -ceq $old) { return }
+    $created = $null
+    try {
+        if ($sourcePath) {
+            $bytes = ConvertTo-PlannerIconFromImage $sourcePath
+            [void][IO.Directory]::CreateDirectory($customIconRoot)
+            $key = [guid]::NewGuid().ToString('N') + '.ico'
+            $created = Join-Path $customIconRoot $key
+            [IO.File]::WriteAllBytes($created, $bytes)
+        }
+        [void](Read-PlannerIcon (Get-PlannerIconPath $key))
+        $next = $script:prefs.Clone()
+        $next.AppIcon = $key
+        Write-Preferences $next
+    } catch {
+        Remove-BackgroundFile $created
+        $SaveStatus.Text = if ($sourcePath) { 'Не вдалося використати файл. Обери іконку ICO або картинку PNG.' } else { 'Не вдалося змінити іконку. Перевір доступ до папки планера.' }
+        return
+    }
+    $script:prefs = $next
+    Apply-PlannerIcon
+    $updated = Sync-PlannerShortcuts
+    if ($old -cmatch '\.ico$' -and $old -cne $key) { Remove-BackgroundFile (Join-Path $customIconRoot $old) }
+    $SaveStatus.Text = if ($updated -gt 0) { "Іконку змінено. Оновлено ярликів: $updated" } else { 'Іконку планера змінено' }
+}
+function New-DesktopPlannerShortcut {
+    $path = Join-Path $script:desktopFolder 'Lofi Planner.lnk'
+    try {
+        if ([IO.File]::Exists($path) -and -not (Test-PlannerShortcut (Read-PlannerShortcut $path) $plannerAppId $plannerScriptPaths)) {
+            $SaveStatus.Text = 'На робочому столі вже є інший ярлик «Lofi Planner». Його не змінено.'
+            return
+        }
+        New-PlannerShortcut -Path $path -Target $powershellExe -Arguments $relaunchArguments -WorkingDirectory (Split-Path $plannerLauncher -Parent) `
+            -IconPath $script:plannerIconPath -AppId $plannerAppId -Description 'Lofi custom planner'
+        $SaveStatus.Text = 'Ярлик «Lofi Planner» є на робочому столі. Його можна закріпити на панелі задач.'
+    } catch { $SaveStatus.Text = 'Не вдалося створити ярлик на робочому столі.' }
+}
 function Get-ContrastForeground([Windows.Media.Color]$color) {
     $linear = @(foreach ($channel in @($color.R, $color.G, $color.B)) {
         $value = $channel / 255.0
@@ -2116,6 +2234,14 @@ $BackgroundChoose.Add_Click({
     if ($dialog.ShowDialog($window)) { Set-BackgroundImage $dialog.FileName }
 })
 $BackgroundRemove.Add_Click({ Set-BackgroundImage '' })
+$IconChoose.Add_Click({
+    $dialog = [Microsoft.Win32.OpenFileDialog]::new()
+    $dialog.Title = 'Вибрати іконку планера'
+    $dialog.Filter = 'Іконка або PNG (*.ico;*.png)|*.ico;*.png'
+    if ($dialog.ShowDialog($window)) { Set-PlannerIcon '' $dialog.FileName }
+})
+$IconReset.Add_Click({ Set-PlannerIcon 'planner' })
+$IconShortcut.Add_Click({ New-DesktopPlannerShortcut })
 $BlurSlider.Add_ValueChanged({
     if ($script:loadingBlur) { return }
     $script:pendingBlur = [int]$BlurSlider.Value
@@ -2162,6 +2288,8 @@ foreach ($gripName in @('ResizeLeft','ResizeRight','ResizeTop','ResizeBottom','R
         if ($direction -eq 'Top') { $old = $window.Height; $window.Height = [Math]::Max($window.MinHeight,$old - $_.VerticalChange); $window.Top += $old-$window.Height }
     })
 }
+$script:windowHandle = [Windows.Interop.WindowInteropHelper]::new($window).EnsureHandle()
+Apply-PlannerIcon
 Restore-Background
 Show-PlannerView 'today'
 [void](Sync-ActiveDay)
@@ -2240,12 +2368,13 @@ if ($Verify) {
     $moveArgs=[Windows.Controls.Primitives.DragDeltaEventArgs]::new(-45,25)
     $moveArgs.RoutedEvent=[Windows.Controls.Primitives.Thumb]::DragDeltaEvent
     $MoveHandle.RaiseEvent($moveArgs)
-    if ($window.Left -ne $oldLeft-45 -or $window.Top -ne $oldTop+25) { throw 'Window drag failed' }
+    # Windows snaps the position to device pixels, so at 125% scaling a move can land up to one DIP away.
+    if ([Math]::Abs($window.Left - ($oldLeft-45)) -gt 1 -or [Math]::Abs($window.Top - ($oldTop+25)) -gt 1) { throw 'Window drag failed' }
     $endMove=[Windows.Controls.Primitives.DragCompletedEventArgs]::new(-45,25,$false)
     $endMove.RoutedEvent=[Windows.Controls.Primitives.Thumb]::DragCompletedEvent
     $MoveHandle.RaiseEvent($endMove)
     $savedPrefs=Get-Content -LiteralPath $settingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($savedPrefs.WindowLeft -ne $window.Left -or $savedPrefs.WindowTop -ne $window.Top) { throw 'Window position persistence failed' }
+    if ([Math]::Abs($savedPrefs.WindowLeft - $window.Left) -gt 0.01 -or [Math]::Abs($savedPrefs.WindowTop - $window.Top) -gt 0.01) { throw 'Window position persistence failed' }
     foreach ($size in @(@(430,540),@(340,420),@(860,1080))) {
         $window.Width=$size[0]; $window.Height=$size[1]; $window.UpdateLayout()
         if ($Tasks.ActualWidth -le 0 -or $NotesList.Children.Count -ne 1) { throw 'Planner layout failed' }
@@ -2384,6 +2513,60 @@ if ($Verify) {
     $BlurSlider.Value = 35
     if ($BackgroundPhoto.Effect.Radius -ne 14 -or $BlurValue.Text -ne '35') { throw 'Intermediate blur failed.' }
     Save-VerificationPreview 'preview-settings.png'
+
+    $shortcutDesktop = Join-Path $PSScriptRoot 'shortcut-desktop'
+    $shortcutPinned = Join-Path $PSScriptRoot 'shortcut-pinned'
+    foreach ($folder in $shortcutDesktop, $shortcutPinned) { [void][IO.Directory]::CreateDirectory($folder) }
+    $script:desktopFolder = $shortcutDesktop
+    $script:shortcutFolders = @($shortcutDesktop, $shortcutPinned)
+    $foreignShortcut = Join-Path $shortcutPinned 'Other.lnk'
+    New-PlannerShortcut -Path $foreignShortcut -Target $powershellExe -Arguments '-File "C:\Other\Plan.ps1"' -IconPath "$env:WINDIR\System32\shell32.dll" -AppId 'Other.App'
+    $presetPaths = @($IconChoices.Children | ForEach-Object { Get-PlannerIconPath ([string]$_.Tag) })
+    if ($script:prefs.AppIcon -cne 'planner' -or $IconChoices.Children.Count -ne 4 -or $IconReset.IsEnabled -or $null -eq $window.Icon -or
+        $script:plannerIconPath -cne (Get-PlannerIconPath 'planner') -or @($presetPaths | Where-Object { -not (Test-Path -LiteralPath $_) }).Count) { throw 'Default planner icon was not applied.' }
+    foreach ($path in $presetPaths) {
+        $sizes = @((Read-PlannerIcon $path).Frames | ForEach-Object PixelWidth | Sort-Object -Unique)
+        if ($sizes[0] -ne 16 -or $sizes[-1] -ne 256 -or $sizes -notcontains 32 -or $sizes -notcontains 48) { throw "Preset icon sizes are incomplete: $path" }
+    }
+    $IconShortcut.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $desktopShortcut = Join-Path $shortcutDesktop 'Lofi Planner.lnk'
+    $savedShortcut = Read-PlannerShortcut $desktopShortcut
+    if ($savedShortcut.AppId -cne $plannerAppId -or $savedShortcut.IconPath -cne $script:plannerIconPath -or
+        $savedShortcut.Arguments.IndexOf($PSCommandPath, [StringComparison]::OrdinalIgnoreCase) -lt 0) { throw 'Desktop shortcut lacks the planner identity.' }
+    $IconChoices.Children[2].RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:prefs.AppIcon -cne 'moon' -or (Read-Preferences).AppIcon -cne 'moon' -or $script:plannerIconPath -cne (Get-PlannerIconPath 'moon') -or
+        -not $IconReset.IsEnabled -or $IconChoices.Children[2].BorderThickness.Left -ne 2 -or $SaveStatus.Text -notmatch 'ярликів: 1') { throw "Preset icon choice failed: $($SaveStatus.Text)" }
+    if (-not $window.ShowInTaskbar -or -not $window.IsVisible -or -not $window.Topmost) { throw 'Refreshing the taskbar icon hid the window.' }
+    if ((Read-PlannerShortcut $desktopShortcut).IconPath -cne $script:plannerIconPath -or (Read-PlannerShortcut $foreignShortcut).IconPath -notmatch 'shell32') { throw 'Shortcut icons were not synced safely.' }
+    $pngIcon = Join-Path $PSScriptRoot 'custom-icon.png'
+    Write-VerificationBitmap $fixtureBitmap $pngIcon
+    Set-PlannerIcon '' $pngIcon
+    $customIcon = $script:prefs.AppIcon
+    $customPath = Join-Path $customIconRoot $customIcon
+    $customSizes = @((Read-PlannerIcon $customPath).Frames | ForEach-Object PixelWidth | Sort-Object -Unique)
+    if ($customIcon -notmatch '^[a-f0-9]{32}\.ico$' -or (Read-Preferences).AppIcon -cne $customIcon -or $customSizes[0] -ne 16 -or $customSizes[-1] -ne 256 -or
+        $IconChoices.Children.Count -ne 5 -or (Read-PlannerShortcut $desktopShortcut).IconPath -cne $customPath) { throw "PNG icon conversion failed: $($SaveStatus.Text)" }
+    $script:prefs = Read-Preferences
+    Apply-PlannerIcon
+    if ($script:plannerIconPath -cne $customPath) { throw 'Custom icon did not persist.' }
+    Set-PlannerIcon '' (Join-Path $PSScriptRoot 'assets\icons\light.ico')
+    $copiedIcon = $script:prefs.AppIcon
+    if ($copiedIcon -ceq $customIcon -or (Test-Path -LiteralPath $customPath) -or
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $customIconRoot $copiedIcon))) -cne [Convert]::ToBase64String([IO.File]::ReadAllBytes((Get-PlannerIconPath 'light')))) { throw 'ICO import failed.' }
+    $SettingsScroll.ScrollToEnd(); $IconChoices.BringIntoView()
+    Save-VerificationPreview 'preview-settings-icon.png'
+    Set-PlannerIcon '' $photoJpeg
+    if ($script:prefs.AppIcon -cne $copiedIcon -or $SaveStatus.Text -notmatch 'ICO' -or @([IO.Directory]::GetFiles($customIconRoot)).Count -ne 1) { throw 'Invalid icon file was accepted.' }
+    [IO.File]::WriteAllText((Join-Path $customIconRoot $copiedIcon), 'broken')
+    Apply-PlannerIcon
+    if ($script:plannerIconPath -cne (Get-PlannerIconPath 'planner') -or $null -eq $window.Icon) { throw 'Broken icon did not fall back to the default.' }
+    $IconReset.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ($script:prefs.AppIcon -cne 'planner' -or $IconReset.IsEnabled -or @([IO.Directory]::GetFiles($customIconRoot)).Count -ne 0 -or
+        (Read-PlannerShortcut $desktopShortcut).IconPath -cne (Get-PlannerIconPath 'planner')) { throw 'Resetting the icon failed.' }
+    [IO.File]::WriteAllText($desktopShortcut, 'not a shortcut')
+    $IconShortcut.RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    if ([IO.File]::ReadAllText($desktopShortcut) -cne 'not a shortcut' -or $SaveStatus.Text -notmatch '^Не вдалося') { throw 'An unrelated desktop file was overwritten.' }
+    $script:shortcutFolders = @()
     $window.Width = 340; $window.Height = 420; $window.UpdateLayout()
     $BlurSlider.BringIntoView(); $window.UpdateLayout()
     if ($SettingsScroll.ActualHeight -le 0 -or -not $SettingsDone.IsVisible -or $SettingsDone.ActualHeight -le 0) { throw 'Minimum settings layout failed.' }
@@ -3251,6 +3434,7 @@ if ($Verify) {
     'PASS: earlier-days and today sections, collapse, counters, per-section reorder, animated spacing, edge scrolling, outside drop, Escape, persistence with priority and completion, and rollover'
     'PASS: unfinished task and subtask carryover, restart, preserved archive and single completion count'
     'PASS: task and subtask editing, future plans, cancel, no-op, save retry, Orca metadata, history and rollover'
+    'PASS: planner icon presets 16-256 px, PNG and ICO import, invalid file, broken fallback, reset, persistence, taskbar identity and shortcut sync'
     return
 }
 $dayTimer = New-PlannerDayTimer ([TimeSpan]::FromSeconds(1))
