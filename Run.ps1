@@ -39,14 +39,35 @@ if ([LofiPlannerLauncher]::ShowExisting()) {
 }
 
 $powershellExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$planner = Start-Process -FilePath $powershellExe -ArgumentList ('-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $appPath + '"') -WindowStyle Hidden -PassThru
+$plannerArguments = '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $appPath + '"'
+# A terminal, script or agent that runs this launcher can end its whole process tree when it closes.
+# Windows Management creates the planner outside that tree, so the planner keeps running on its own.
+$planner = $null
+$created = $null
+try {
+    $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
+    $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+        CommandLine = '"' + $powershellExe + '" ' + $plannerArguments
+        CurrentDirectory = $PSScriptRoot
+        ProcessStartupInformation = $startup
+    }
+    if ($created.ReturnValue -ne 0) { throw "Win32_Process.Create returned $($created.ReturnValue)." }
+    $planner = [Diagnostics.Process]::GetProcessById([int]$created.ProcessId)
+    # Holding the handle keeps the exit code readable even if the planner stops right away.
+    $null = $planner.Handle
+} catch {
+    # Start directly only when Windows Management did not start anything, so the planner never opens twice.
+    if ($null -eq $created -or $created.ReturnValue -ne 0) {
+        $planner = Start-Process -FilePath $powershellExe -ArgumentList $plannerArguments -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru
+    }
+}
 for ($attempt = 0; $attempt -lt 30; $attempt++) {
     if ([LofiPlannerLauncher]::ShowExisting()) { 'Lofi Planner відкрито.'; return }
-    if ($planner.HasExited -and $planner.ExitCode -notin @(0, 17)) { throw "Lofi Planner завершився з кодом $($planner.ExitCode)." }
+    if ($planner -and $planner.HasExited -and $planner.ExitCode -notin @(0, 17)) { throw "Lofi Planner завершився з кодом $($planner.ExitCode). Подробиці: src\planner-data\logs\planner.log" }
     Start-Sleep -Milliseconds 150
 }
-if ($planner.HasExited -and $planner.ExitCode -eq 17) {
+if ($planner -and $planner.HasExited -and $planner.ExitCode -eq 17) {
     throw 'Lofi Planner уже працює, але його вікно недоступне на цьому робочому столі Windows.'
 }
-if ($planner.HasExited) { throw 'Lofi Planner завершився, а відкрите вікно не знайдено.' }
+if ($null -eq $planner -or $planner.HasExited) { throw 'Lofi Planner завершився, а відкрите вікно не знайдено. Подробиці: src\planner-data\logs\planner.log' }
 'Lofi Planner запущено. Якщо вікна ще не видно, натисни Alt+Tab.'
