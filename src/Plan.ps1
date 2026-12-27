@@ -7,6 +7,40 @@ if (-not $Verify) {
     $instanceMutex = New-Object Threading.Mutex($true, 'Local\LofiCustomPlanner', [ref]$created)
     if (-not $created) { $instanceMutex.Dispose(); exit 17 }
 }
+# A short run log: every start, normal exit and failure. A start without a matching exit means Windows or
+# another program ended the planner from outside, for example a terminal that closed with its child processes.
+$plannerLogPath = Join-Path $PSScriptRoot 'planner-data\logs\planner.log'
+function Write-PlannerLog([string]$message) {
+    try {
+        [void][IO.Directory]::CreateDirectory((Split-Path $plannerLogPath -Parent))
+        if ([IO.File]::Exists($plannerLogPath) -and [IO.FileInfo]::new($plannerLogPath).Length -gt 512KB) {
+            [IO.File]::Copy($plannerLogPath, "$plannerLogPath.old", $true)
+            [IO.File]::Delete($plannerLogPath)
+        }
+        $line = '{0} [pid {1}] {2}' -f [DateTimeOffset]::Now.ToString('yyyy-MM-dd HH:mm:ss.fff zzz', [cultureinfo]::InvariantCulture), $PID, ($message -replace '\s*\r?\n\s*', ' | ')
+        [IO.File]::AppendAllText($plannerLogPath, $line + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
+    } catch { Write-Verbose "Could not write the planner log: $($_.Exception.Message)" }
+}
+function Format-PlannerError($failure) {
+    $exception = if ($failure -is [Management.Automation.ErrorRecord]) { $failure.Exception } else { $failure }
+    $text = "$($exception.GetType().FullName): $($exception.Message)"
+    $record = if ($failure -is [Management.Automation.ErrorRecord]) { $failure } elseif ($exception -is [Management.Automation.IContainsErrorRecord]) { $exception.ErrorRecord }
+    if ($record -and $record.ScriptStackTrace) { $text += " | $($record.ScriptStackTrace)" }
+    $text
+}
+trap {
+    Write-PlannerLog ('Планер зупинився через помилку: ' + (Format-PlannerError $_))
+    break
+}
+if (-not $Verify) {
+    $launcher = 'невідомо'
+    try {
+        $parentId = (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId=$PID").ParentProcessId
+        $parent = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId=$parentId"
+        $launcher = if ($parent) { "$($parent.Name) (pid $parentId)" } else { "pid $parentId, уже завершився" }
+    } catch { Write-Verbose "Could not read the parent process: $($_.Exception.Message)" }
+    Write-PlannerLog "Запуск. Батьківський процес: $launcher"
+}
 Import-Module (Join-Path $PSScriptRoot 'PlannerStore.psm1') -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'PlannerIcon.psm1') -ErrorAction Stop
 $orcaPlanModule = Join-Path $PSScriptRoot 'OrcaPlan.psm1'
@@ -45,6 +79,7 @@ try {
     $script:planner = Open-PlannerStore -Root $dataRoot -Now (Get-PlannerNow) -LegacyTasks $legacyTasks
 } catch {
     if ($Verify) { throw }
+    Write-PlannerLog ('Не вдалося відкрити дані планера: ' + (Format-PlannerError $_))
     [void][Windows.MessageBox]::Show("Не вдалося відкрити дані планера. Файли збережено для відновлення.`n`n$dataRoot`n`n$($_.Exception.Message)", 'Lofi custom planner', 'OK', 'Error')
     $instanceMutex.ReleaseMutex(); $instanceMutex.Dispose()
     exit 1
@@ -2288,6 +2323,26 @@ foreach ($gripName in @('ResizeLeft','ResizeRight','ResizeTop','ResizeBottom','R
         if ($direction -eq 'Top') { $old = $window.Height; $window.Height = [Math]::Max($window.MinHeight,$old - $_.VerticalChange); $window.Top += $old-$window.Height }
     })
 }
+$script:uiFailures = 0
+function Register-PlannerUiFailure($exception) {
+    # A failed button, timer or file action is logged and the planner stays open; saves are atomic, so data stays whole.
+    $script:uiFailures++
+    if ($script:uiFailures -le 20) { Write-PlannerLog ('Помилка в інтерфейсі, планер працює далі: ' + (Format-PlannerError $exception)) }
+    $SaveStatus.Text = 'Сталася помилка. Планер працює далі, подробиці в planner-data\logs\planner.log'
+}
+$window.Dispatcher.Add_UnhandledException({
+    param($sender, $eventArgs)
+    Register-PlannerUiFailure $eventArgs.Exception
+    # Checks keep failing loudly; the everyday planner keeps running.
+    $eventArgs.Handled = -not $Verify
+    # WPF does not reschedule a timer whose tick threw, so the day timer and the others are restarted here.
+    foreach ($timerName in 'dayTimer', 'orcaPlanTimer', 'blurTimer', 'taskDragTimer') {
+        $timer = Get-Variable -Name $timerName -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+        if ($timer -and $timer.IsEnabled) { $timer.Stop(); $timer.Start() }
+    }
+})
+# Registered after the blur handler, so a cancelled close is not logged.
+$window.Add_Closing({ param($sender, $eventArgs) if (-not $eventArgs.Cancel) { Write-PlannerLog 'Вікно закривається: кнопка закриття, Alt+F4 або вихід із Windows.' } })
 $script:windowHandle = [Windows.Interop.WindowInteropHelper]::new($window).EnsureHandle()
 Apply-PlannerIcon
 Restore-Background
@@ -3420,7 +3475,16 @@ if ($Verify) {
     if (-not $rejected -or [IO.File]::ReadAllText($findingsFile) -cne '{broken') { throw 'A damaged findings file was not protected.' }
     'PASS: findings tab and home block: add, edit, pin, confirmed delete, project and event cards, local PNG/JPEG/GIF copies, placeholder letter, safe links, long text at minimum size, restart and damaged file'
 
+    Register-PlannerUiFailure ([InvalidOperationException]::new("Перевірка журналу`nдругий рядок"))
+    $logLines = @([IO.File]::ReadAllLines($plannerLogPath, [Text.Encoding]::UTF8))
+    if ($logLines[-1] -notmatch "\[pid $PID\] Помилка в інтерфейсі, планер працює далі: System\.InvalidOperationException: Перевірка журналу \| другий рядок$" -or
+        $SaveStatus.Text -notmatch 'planner\.log' -or $script:uiFailures -ne 1) { throw 'A UI failure was not written to the planner log.' }
+    [IO.File]::WriteAllText($plannerLogPath, ('x' * 600KB))
+    Write-PlannerLog 'Після ротації'
+    if (-not [IO.File]::Exists("$plannerLogPath.old") -or @([IO.File]::ReadAllLines($plannerLogPath)).Count -ne 1) { throw 'The planner log did not rotate.' }
     $window.Close()
+    if (@([IO.File]::ReadAllLines($plannerLogPath, [Text.Encoding]::UTF8))[-1] -notmatch 'Вікно закривається') { throw 'Closing the window was not logged.' }
+    'PASS: planner run log with UI failures, rotation and window close'
     'PASS: repeatable WPF task lifecycle, notes, atomic save failure, legacy migration, protected corrupt data, window appearance and position'
     'PASS: WPF timer midnight transition, missed days, draft preservation, read-only calendar, hover metadata and completed total'
     'PASS: calendar JSONL export across three dates, deleted tasks, Unicode, cancel, empty history, replacement and write failure'
@@ -3446,4 +3510,7 @@ $window.Add_Closed({
     if ($script:orcaPlanJob) { [void]$script:orcaPlanJob.Worker.BeginStop($null, $null) }
 })
 $window.Add_ContentRendered({ $window.Activate() | Out-Null })
-try { $dayTimer.Start(); [void]$window.ShowDialog() } finally { $dayTimer.Stop(); $instanceMutex.ReleaseMutex(); $instanceMutex.Dispose() }
+try { $dayTimer.Start(); [void]$window.ShowDialog() } finally {
+    $dayTimer.Stop(); $instanceMutex.ReleaseMutex(); $instanceMutex.Dispose()
+    Write-PlannerLog 'Планер завершено.'
+}
